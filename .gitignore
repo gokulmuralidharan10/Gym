@@ -3,3 +3,10 @@ DerivedData/
 xcuserdata/
 .DS_Store
 *.xcuserstate
+
+# Signing keys and local settings must never be committed
+.env
+*.p8
+*.p12
+*.cer
+*.mobileprovision

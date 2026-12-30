@@ -37,7 +37,7 @@ Test these before you submit, because they cannot be checked in a simulator:
 | Other names to try | GymAI: Workout Planner, GymAI: Lift & Core Log |
 | Subtitle | Workout log, plans & ab timer |
 | Category | Health & Fitness |
-| Keywords | `strength,lifting,sets,reps,core,abs,interval,tabata,planner,coach,muscle,dumbbell,barbell,tracker,rest` |
+| Keywords | `strength,lifting,sets,reps,core,abs,interval,tabata,planner,coach,muscle,dumbbell,barbell,tracker` |
 | Support URL | https://github.com/gokulmuralidharan10/Gym/blob/main/docs/support.md |
 | Privacy policy URL | https://github.com/gokulmuralidharan10/Gym/blob/main/docs/privacy.md |
 | Copyright | 2026 and your name |
