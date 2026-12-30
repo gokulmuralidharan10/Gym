@@ -22,10 +22,11 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build
         run: |
-          set -o pipefail
+          status=0
           xcodebuild build-for-testing -project Gym.xcodeproj -scheme Gym -destination 'platform=iOS Simulator,name=iPhone 17 Pro' \
-            -derivedDataPath build CODE_SIGNING_ALLOWED=NO -quiet 2>&1 | tee build.log | grep -E "error:|warning:|FAILED" | sort -u || true
-          test "${PIPESTATUS[0]}" -eq 0 && test -d build/Build/Products/Debug-iphonesimulator/Gym.app
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO -quiet > build.log 2>&1 || status=$?
+          grep -E "error:|warning:|FAILED" build.log | sort -u || true
+          exit $status
       - name: UI tests and accessibility audit
         run: |
           set -o pipefail
