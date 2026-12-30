@@ -228,7 +228,12 @@ private struct MusclesCard: View {
 
 private extension View {
     func quietAxes() -> some View {
-        chartXAxis { AxisMarks(values: .automatic(desiredCount: 4)) { AxisValueLabel(format: .dateTime.day().month(.abbreviated)).foregroundStyle(Palette.secondary) } }
+        chartXAxis { AxisMarks(values: .automatic(desiredCount: 4)) { value in
+            AxisValueLabel {
+                // Fixed size, so the last date is never cut short at the edge.
+                if let date = value.as(Date.self) { Text(date, format: .dateTime.day().month(.abbreviated)).foregroundStyle(Palette.secondary).fixedSize() }
+            }
+        } }
             .chartYAxis {
                 AxisMarks(values: .automatic(desiredCount: 4)) {
                     AxisGridLine(stroke: StrokeStyle(lineWidth: 1)).foregroundStyle(Palette.line)

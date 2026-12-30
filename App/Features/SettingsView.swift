@@ -15,8 +15,8 @@ struct SettingsView: View {
             Form {
                 Group {
                     Section {
-                        Picker("Goal", selection: $model.data.profile.goal) { ForEach(Goal.allCases) { Text($0.name).tag($0) } }
-                        Picker("Experience", selection: $model.data.profile.experience) { ForEach(Experience.allCases) { Text($0.name).tag($0) } }
+                        Picker("Goal", selection: $model.data.profile.goal) { ForEach(Goal.allCases) { Text($0.name).tag($0) } }.pickerStyle(.navigationLink)
+                        Picker("Experience", selection: $model.data.profile.experience) { ForEach(Experience.allCases) { Text($0.name).tag($0) } }.pickerStyle(.navigationLink)
                         Stepper("Days a week: \(model.data.profile.daysPerWeek)", value: $model.data.profile.daysPerWeek, in: 1...6)
                         NavigationLink("Equipment") {
                             ScrollView { EquipmentPicker(selection: $model.data.profile.equipment).padding(20).readableWidth() }.page().navigationTitle("Equipment")

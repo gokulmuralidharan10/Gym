@@ -266,6 +266,7 @@ struct CoreTimerView: View {
                 Text("Round \(segment.round) of \(session.routine.rounds)").font(.headline).foregroundStyle(Palette.secondary).padding(.top, 4)
             }
             .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity)
     }

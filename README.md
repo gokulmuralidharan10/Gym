@@ -2,6 +2,8 @@
 
 A workout app for iPhone and Apple Watch: log sets, run timed core sessions and follow a plan that adjusts to your results.
 
+![Today, logging a set, the core timer and progress](docs/screens.jpg)
+
 ## Run it
 
 You need a Mac with Xcode 26.1 or later, and an iPhone on iOS 26.1 or later.

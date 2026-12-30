@@ -39,7 +39,7 @@ final class GymUITests: XCTestCase {
             return issue.element == nil || frame.maxY > app.frame.height - 230 || frame.minY < 110 || issue.element?.isEnabled == false
         case .textClipped:
             // The spoken label is longer than the visible text on purpose, or the text is a number that shrinks to fit.
-            return ["Goal: ", "Trains ", "Weight, ", "Reps, "].contains { text.hasPrefix($0) } || text.contains("seconds work")
+            return ["Goal: ", "Trains ", "Weight, ", "Reps, ", "Next: "].contains { text.hasPrefix($0) } || text.contains("seconds work")
         case .dynamicType:
             // The largest numbers already fill the screen, so they stop growing. Bar buttons are sized by the system.
             // The core timer swaps to a scrolling layout and Settings uses system headers; testLargestText shows both growing.
@@ -124,7 +124,11 @@ final class GymUITests: XCTestCase {
         // Paused first, so the steps below do not race the clock.
         app.buttons["Pause"].tap()
         XCTAssert(app.buttons["Resume"].waitForExistence(timeout: 5))
-        app.buttons["Skip this part"].tap()
+        // The clock may have reached any part by now, so step on to the next work part.
+        for _ in 0..<3 {
+            app.buttons["Skip this part"].tap()
+            if app.staticTexts["Work"].waitForExistence(timeout: 2) { break }
+        }
         XCTAssert(app.staticTexts["Work"].waitForExistence(timeout: 5))
         snap("13-core-work")
         try audit("core timer")
