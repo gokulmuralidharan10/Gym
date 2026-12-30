@@ -1,0 +1,14 @@
+name: iOS
+on:
+  push:
+    branches: ["claude/**"]
+jobs:
+  probe:
+    runs-on: macos-26
+    steps:
+      - run: |
+          ls /Applications | grep Xcode; xcodebuild -version
+          xcrun simctl list runtimes; xcrun simctl list devices available | grep -E "iPhone|Watch" | head -40
+          mkdir out; date > out/a.txt
+      - uses: actions/upload-artifact@v4
+        with: { name: probe, path: out }
