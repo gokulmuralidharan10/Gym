@@ -57,7 +57,6 @@ struct MainTabs: View {
             Tab("Core", systemImage: "timer", value: AppTab.core) { CoreView() }
             Tab("Progress", systemImage: "chart.line.uptrend.xyaxis", value: AppTab.progress) { ProgressTab() }
         }
-        .tabBarMinimizeBehavior(.onScrollDown)
         .tabViewBottomAccessory(isEnabled: model.data.active != nil) { ActiveWorkoutBar() }
     }
 }

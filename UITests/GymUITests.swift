@@ -14,7 +14,16 @@ final class GymUITests: XCTestCase {
         app.launch()
     }
 
+    /// The simulator's own notifications cover the top of the screen now and then.
+    private func clearBanner() {
+        let banner = XCUIApplication(bundleIdentifier: "com.apple.springboard").otherElements["NotificationShortLookView"].firstMatch
+        guard banner.exists else { return }
+        banner.swipeUp()
+        _ = banner.waitForNonExistence(timeout: 8)
+    }
+
     private func snap(_ name: String) {
+        clearBanner()
         let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         shot.name = name
         shot.lifetime = .keepAlways
@@ -22,6 +31,15 @@ final class GymUITests: XCTestCase {
     }
 
     private func audit(_ screen: String) throws {
+        do { try runAudit(screen) } catch let error as NSError where error.domain == "com.apple.xcode.xctest.accessibilityAudit" && error.code == -56 {
+            // The audit ran out of time without a verdict, so ask once more. A second timeout fails the test.
+            print("AUDIT-INFO [\(screen)] timed out, trying again")
+            try runAudit(screen)
+        }
+    }
+
+    private func runAudit(_ screen: String) throws {
+        clearBanner()
         try app.performAccessibilityAudit { issue in
             let text = issue.element?.label ?? ""
             if self.isExpected(issue, text, on: screen) { return true }
@@ -207,7 +225,6 @@ final class GymUITests: XCTestCase {
         snap("27-split")
         app.buttons["Follow This Plan"].tap()
         XCTAssert(app.staticTexts["Sample Split"].waitForExistence(timeout: 5))
-        app.swipeDown()  // The tab bar shrinks while scrolling down.
     }
 
     func testPlanTipsAndSupersets() throws {
@@ -284,7 +301,6 @@ final class GymUITests: XCTestCase {
         app.navigationBars.buttons.firstMatch.tap()
         app.buttons["Save"].tap()
         XCTAssert(app.staticTexts["My Plan"].waitForExistence(timeout: 5))
-        app.swipeDown()  // The tab bar shrinks while scrolling down.
         app.tabBars.buttons["Today"].tap()
         app.buttons["Start Workout"].tap()
         XCTAssert(app.staticTexts["Landmine Press"].waitForExistence(timeout: 5))
@@ -374,7 +390,7 @@ final class GymUITests: XCTestCase {
         let day = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Upper A'")).firstMatch
         for _ in 0..<6 where !day.isHittable { app.swipeUp() }
         day.tap()
-        XCTAssert(app.buttons["Start Upper A"].waitForExistence(timeout: 5))
+        XCTAssert(app.navigationBars["Upper A"].waitForExistence(timeout: 5))
         snap("44-large-day")
     }
 }

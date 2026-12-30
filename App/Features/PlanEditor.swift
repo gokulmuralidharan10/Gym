@@ -137,7 +137,11 @@ struct PlannedRow: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(exercise.name).font(.headline).foregroundStyle(Palette.ink)
                     Text(item.summary).font(.subheadline.monospacedDigit()).foregroundStyle(Palette.secondary).accessibilityLabel(item.spoken)
-                    if inSuperset { Label("Superset", systemImage: "link").font(.subheadline.weight(.semibold)).foregroundStyle(Palette.accent) }
+                    if inSuperset { HStack(spacing: 5) {
+                            Image(systemName: "link").accessibilityHidden(true)
+                            Text("Superset")
+                        }
+                        .font(.subheadline.weight(.semibold)).foregroundStyle(Palette.accent) }
                     if item.options.count > 1 {
                         Text("Takes turns with \(item.options.dropFirst().compactMap { ExerciseLibrary[$0]?.name }.formatted())").font(.subheadline).foregroundStyle(Palette.secondary)
                     }
