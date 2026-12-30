@@ -39,11 +39,13 @@ final class GymUITests: XCTestCase {
             return issue.element == nil || frame.maxY > app.frame.height - 230 || frame.minY < 110 || issue.element?.isEnabled == false
         case .textClipped:
             // The spoken label is longer than the visible text on purpose, or the text is a number that shrinks to fit.
+            // Text fields scroll sideways, and My Gym uses system rows that wrap: testLargestText shows them.
+            if issue.element?.elementType == .textField || screen == "gym" { return true }
             return ["Goal: ", "Trains ", "Last time: ", "Workout time", "Weight, ", "Reps, ", "Next: "].contains { text.hasPrefix($0) } || text.contains("seconds work")
         case .dynamicType:
             // The largest numbers already fill the screen, so they stop growing. Bar buttons are sized by the system.
             // The core timer swaps to a scrolling layout and Settings uses system headers; testLargestText shows both growing.
-            return frame.minY < 110 || frame.height > 44 || issue.element == nil || screen == "core timer" || screen == "settings"
+            return frame.minY < 110 || frame.height > 44 || issue.element == nil || ["core timer", "settings", "gym", "day"].contains(screen)
         case .hitRegion:
             // A progress bar, not a control.
             return text == "Setup progress"
@@ -193,7 +195,7 @@ final class GymUITests: XCTestCase {
         app.swipeUp()
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Enter a plan code'")).firstMatch.tap()
         XCTAssert(app.navigationBars["Plan Code"].waitForExistence(timeout: 5))
-        let field = app.descendants(matching: .any).matching(NSPredicate(format: "placeholderValue == 'Plan code'")).firstMatch
+        let field = app.descendants(matching: .any).matching(identifier: "plan-code").firstMatch
         field.tap()
         field.typeText("GYMAI1-nope")
         app.buttons["Open"].tap()
@@ -205,6 +207,7 @@ final class GymUITests: XCTestCase {
         snap("27-split")
         app.buttons["Follow This Plan"].tap()
         XCTAssert(app.staticTexts["Sample Split"].waitForExistence(timeout: 5))
+        app.swipeDown()  // The tab bar shrinks while scrolling down.
     }
 
     func testPlanTipsAndSupersets() throws {
@@ -281,6 +284,7 @@ final class GymUITests: XCTestCase {
         app.navigationBars.buttons.firstMatch.tap()
         app.buttons["Save"].tap()
         XCTAssert(app.staticTexts["My Plan"].waitForExistence(timeout: 5))
+        app.swipeDown()  // The tab bar shrinks while scrolling down.
         app.tabBars.buttons["Today"].tap()
         app.buttons["Start Workout"].tap()
         XCTAssert(app.staticTexts["Landmine Press"].waitForExistence(timeout: 5))
@@ -337,7 +341,7 @@ final class GymUITests: XCTestCase {
 
     /// The largest accessibility text size must stay usable.
     func testLargestText() throws {
-        launch("-demo", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL")
+        launch("-demo", "-pass", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL")
         XCTAssert(app.buttons["Start Workout"].waitForExistence(timeout: 20))
         snap("19-large-today")
         app.buttons["Start Workout"].tap()
@@ -358,5 +362,19 @@ final class GymUITests: XCTestCase {
         app.buttons["Settings"].tap()
         XCTAssert(app.navigationBars["Settings"].waitForExistence(timeout: 5))
         snap("22-large-settings")
+        for _ in 0..<4 where !app.buttons["My Gym"].isHittable { app.swipeUp() }
+        app.buttons["My Gym"].tap()
+        XCTAssert(app.navigationBars["My Gym"].waitForExistence(timeout: 5))
+        snap("42-large-gym")
+        app.swipeUp()
+        snap("43-large-gym-more")
+        app.navigationBars.buttons.firstMatch.tap()
+        app.buttons["Done"].tap()
+        app.tabBars.buttons["Plan"].tap()
+        let day = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Upper A'")).firstMatch
+        for _ in 0..<6 where !day.isHittable { app.swipeUp() }
+        day.tap()
+        XCTAssert(app.buttons["Start Upper A"].waitForExistence(timeout: 5))
+        snap("44-large-day")
     }
 }

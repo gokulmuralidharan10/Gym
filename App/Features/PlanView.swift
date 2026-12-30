@@ -241,6 +241,7 @@ struct PlanCodeView: View {
                 Group {
                     Section {
                         TextField("Plan code", text: $code, axis: .vertical).lineLimit(3...6)
+                            .accessibilityIdentifier("plan-code")
                             .font(.body.monospaced()).autocorrectionDisabled().textInputAutocapitalization(.never)
                         PasteButton(payloadType: String.self) { items in
                             let text = items.first ?? ""
