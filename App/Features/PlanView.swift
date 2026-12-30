@@ -7,8 +7,14 @@ struct PlanView: View {
     @State private var editor: Editor?
 
     private enum Editor: Identifiable {
-        case new, current(Plan)
-        var id: String { if case .current = self { "current" } else { "new" } }
+        case new, code, current(Plan)
+        var id: String {
+            switch self {
+            case .new: "new"
+            case .code: "code"
+            case .current: "current"
+            }
+        }
     }
 
     var body: some View {
@@ -18,6 +24,7 @@ struct PlanView: View {
                     if let plan = model.data.plan { current(plan) }
                     SectionTitle(model.data.plan == nil ? "Choose a plan" : "Change plan").padding(.top, 16)
                     choice("Create your own", "Name your days and add any exercise, including your own.", "square.and.pencil") { editor = .new }
+                    choice("Enter a plan code", "Paste a code to load a plan someone shared, or one of yours.", "ticket.fill") { editor = .code }
                     ForEach(model.data.savedPlans) { plan in
                         let remove = Button("Delete Plan", systemImage: "trash", role: .destructive) { model.data.savedPlans.removeAll { $0.id == plan.id } }
                         choice(plan.name, "Your saved plan, \(plan.days.count) \(plan.days.count == 1 ? "day" : "days").", "bookmark.fill") { candidate = plan }
@@ -38,7 +45,11 @@ struct PlanView: View {
             .navigationTitle("Plan")
             .sheet(item: $candidate) { PlanPreview(plan: $0) }
             .sheet(item: $editor) { editor in
-                if case .current(let plan) = editor { PlanEditor(plan: plan) } else { PlanEditor(plan: nil) }
+                switch editor {
+                case .new: PlanEditor(plan: nil)
+                case .code: PlanCodeView()
+                case .current(let plan): PlanEditor(plan: plan)
+                }
             }
         }
     }
@@ -53,7 +64,10 @@ struct PlanView: View {
             if plan.isRecoveryWeek {
                 Label("Recovery week. Weights are lighter on purpose.", systemImage: "leaf.fill").font(.subheadline).foregroundStyle(Palette.ink)
             }
-            Button("Edit Plan", systemImage: "pencil") { editor = .current(plan) }.buttonStyle(.soft)
+            AdaptiveStack {
+                Button("Edit Plan", systemImage: "pencil") { editor = .current(plan) }.buttonStyle(.soft)
+                ShareLink(item: PlanCode.make(plan)) { Label("Share Code", systemImage: "square.and.arrow.up") }.buttonStyle(.soft)
+            }
         }
         .card()
         let tips = model.data.planTips.count
@@ -136,6 +150,7 @@ struct PlanPreview: View {
     @Environment(\.dismiss) private var dismiss
     let plan: Plan
     var note: String?
+    var followed: () -> Void = {}
 
     var body: some View {
         NavigationStack {
@@ -165,6 +180,7 @@ struct PlanPreview: View {
                 Button("Follow This Plan") {
                     model.follow(plan)
                     dismiss()
+                    followed()
                 }
                 .buttonStyle(.primary)
                 .padding(.horizontal, 20).padding(.bottom, 8).readableWidth()
@@ -185,7 +201,7 @@ struct ProgramsView: View {
                         VStack(alignment: .leading, spacing: 8) {
                             Text(program.name).font(.display(.title2)).foregroundStyle(Palette.ink)
                             Text(program.detail).foregroundStyle(Palette.secondary)
-                            Text(program.weeks == 0 ? "\(program.level.name), \(program.days.count) days, repeating" : "\(program.level.name), \(program.days.count) days a week, \(program.weeks) weeks").font(.subheadline.weight(.semibold)).foregroundStyle(Palette.accent)
+                            Text("\(program.level.name), \(program.days.count) days a week, \(program.weeks) weeks").font(.subheadline.weight(.semibold)).foregroundStyle(Palette.accent)
                             if let missing = missing(program) {
                                 Label(missing, systemImage: "exclamationmark.triangle.fill").font(.subheadline).foregroundStyle(Palette.ready)
                             }
@@ -207,5 +223,67 @@ struct ProgramsView: View {
     private func missing(_ program: Program) -> String? {
         let missing = program.needs.subtracting(model.data.profile.equipment)
         return missing.isEmpty ? nil : "Also needs: \(missing.map { $0.name.lowercased() }.sorted().formatted())"
+    }
+}
+
+/// Loads a plan from a code. The plan is shown in full before anything changes.
+struct PlanCodeView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @State private var code = ""
+    @State private var problem: String?
+    @State private var plan: Plan?
+    @State private var added: [Exercise] = []
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Group {
+                    Section {
+                        TextField("Plan code", text: $code, axis: .vertical).lineLimit(3...6)
+                            .font(.body.monospaced()).autocorrectionDisabled().textInputAutocapitalization(.never)
+                        PasteButton(payloadType: String.self) { items in
+                            let text = items.first ?? ""
+                            Task { @MainActor in code = text; open() }
+                        }
+                    } footer: {
+                        if let problem { Text(problem).foregroundStyle(Palette.ready) } else {
+                            Text("Codes start with GYMAI1. You can check the plan before you follow it.").foregroundStyle(Palette.secondary)
+                        }
+                    }
+                }
+                .listRowBackground(Palette.surface)
+            }
+            .page()
+            .navigationTitle("Plan Code").navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel", role: .cancel) { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button("Open", action: open).disabled(code.isEmpty) }
+            }
+            .sheet(item: $plan) { plan in
+                PlanPreview(plan: plan) {
+                    for exercise in added { model.data.hiddenExercises.remove(exercise.id) }
+                    dismiss()
+                }
+            }
+        }
+    }
+
+    private func open() {
+        do {
+            let result = try PlanCode.read(code)
+            // Never replaces an exercise already on this phone. New ones stay out of the lists until the plan is followed.
+            added = result.exercises.filter { new in !model.data.customExercises.contains { $0.id == new.id } }
+            for exercise in added {
+                model.data.hiddenExercises.insert(exercise.id)
+                model.data.save(exercise)
+            }
+            problem = nil
+            plan = result.plan
+        } catch .empty {
+            problem = "That code has no exercises this version of the app knows."
+        } catch {
+            problem = "That is not a complete plan code. Copy all of it and try again."
+        }
     }
 }

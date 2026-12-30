@@ -60,7 +60,7 @@ Test these before you submit, because they cannot be checked in a simulator:
 > FOLLOW A PLAN
 > - An adaptive plan built for your goal, days and equipment. It suggests your next weight from what you logged.
 > - Ready-made programs, including Push Pull Legs and a no-equipment plan.
-> - Your own plan, with your own exercises, supersets and exercises that take turns. GymAI suggests ways to improve it.
+> - Your own plan, with your own exercises, supersets and exercises that take turns. GymAI suggests ways to improve it, and a code lets you share it.
 > - A coach you can ask for a plan in your own words. It runs on your iPhone and needs a device with Apple Intelligence turned on.
 >
 > SEE PROGRESS

@@ -165,17 +165,24 @@ final class GymUITests: XCTestCase {
         snap("18-coach")
     }
 
+    /// Loads a sample four-day plan the way a person would, from a code.
     private func followOwnPlan() {
         app.tabBars.buttons["Plan"].tap()
         app.swipeUp()
-        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Programs'")).firstMatch.tap()
-        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Upper Body Split'")).firstMatch.tap()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Enter a plan code'")).firstMatch.tap()
+        XCTAssert(app.navigationBars["Plan Code"].waitForExistence(timeout: 5))
+        let field = app.descendants(matching: .any).matching(NSPredicate(format: "placeholderValue == 'Plan code'")).firstMatch
+        field.tap()
+        field.typeText("GYMAI1-nope")
+        app.buttons["Open"].tap()
+        XCTAssert(app.staticTexts["That is not a complete plan code. Copy all of it and try again."].waitForExistence(timeout: 5))
+        snap("26-code")
+        field.typeText(" GYMAI1-eyJjIjpbXSwiZCI6W3sibiI6IlB1c2giLCJ4IjpbMCwxLDIsMywzXX0seyJuIjoiUHVsbCIsIngiOls0LDUsNiw3LDgsOV19LHsibiI6IkNoZXN0IGFuZCBCYWNrIiwieCI6WzAsNV19LHsibiI6IlNob3VsZGVycyBhbmQgQXJtcyIsIngiOlsxLDMsM119XSwibiI6IlNhbXBsZSBTcGxpdCIsInMiOlsiYmVuY2gtcHJlc3NcLzNcLzhcLzEyXC85MFwvMFwvIiwib3ZlcmhlYWQtcHJlc3NcLzNcLzhcLzEyXC85MFwvMFwvIiwiZHVtYmJlbGwtYmVuY2hcLzNcLzhcLzEyXC85MFwvMFwvIiwiY3Jvc3MtYm9keS10cmljZXBzXC8zXC84XC8xMlwvOTBcLzBcL3JvcGUtb3ZlcmhlYWQtdHJpY2Vwcyt0cmljZXBzLXB1c2hkb3duIiwibGF0LXB1bGxkb3duXC8zXC84XC8xMlwvOTBcLzBcLyIsIm1hY2hpbmUtcm93XC8zXC84XC8xMlwvOTBcLzBcLyIsInJvcGUtaGFtbWVyLWN1cmxcLzNcLzhcLzEyXC85MFwvMVwvIiwiY2FibGUtY3VybFwvM1wvOFwvMTJcLzkwXC8xXC8iLCJtYWNoaW5lLXJlYXItZGVsdFwvM1wvOFwvMTJcLzkwXC8wXC8iLCJwcmVhY2hlci1tYWNoaW5lXC8zXC84XC8xMlwvOTBcLzBcLyJdfQ")
+        app.buttons["Open"].tap()
         XCTAssert(app.buttons["Follow This Plan"].waitForExistence(timeout: 5))
         snap("27-split")
         app.buttons["Follow This Plan"].tap()
-        XCTAssert(app.navigationBars["Programs"].waitForExistence(timeout: 5))
-        app.navigationBars.buttons.firstMatch.tap()
-        XCTAssert(app.staticTexts["Upper Body Split"].waitForExistence(timeout: 5))
+        XCTAssert(app.staticTexts["Sample Split"].waitForExistence(timeout: 5))
     }
 
     func testPlanTipsAndSupersets() throws {
@@ -202,7 +209,7 @@ final class GymUITests: XCTestCase {
         snap("31-superset")
         try audit("superset")
         app.buttons["Log Set 1"].tap()
-        XCTAssert(app.staticTexts["Reverse Cable Curl"].waitForExistence(timeout: 5))
+        XCTAssert(app.staticTexts["Cable Curl"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["Skip rest"].exists)
         app.buttons["Log Set 1"].tap()
         XCTAssert(app.staticTexts["Rope Hammer Curl"].waitForExistence(timeout: 5))
@@ -303,7 +310,7 @@ final class GymUITests: XCTestCase {
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.03)).press(forDuration: 1.2)
         sleep(1)
-        snap("26-island-expanded")
+        snap("41-island-expanded")
     }
 
     /// The largest accessibility text size must stay usable.
