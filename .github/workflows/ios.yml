@@ -1,14 +1,46 @@
 name: iOS
 on:
   push:
-    branches: ["claude/**"]
+    branches: [main, "claude/**"]
+  pull_request:
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
 jobs:
-  probe:
+  engine:
     runs-on: macos-26
     steps:
-      - run: |
-          ls /Applications | grep Xcode; xcodebuild -version
-          xcrun simctl list runtimes; xcrun simctl list devices available | grep -E "iPhone|Watch" | head -40
-          mkdir out; date > out/a.txt
-      - uses: actions/upload-artifact@v4
-        with: { name: probe, path: out }
+      - uses: actions/checkout@v4
+      - run: swift test --package-path GymCore
+
+  app:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: |
+          set -o pipefail
+          xcodebuild build-for-testing -project Gym.xcodeproj -scheme Gym -destination 'platform=iOS Simulator,name=iPhone 17 Pro' \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO -quiet 2>&1 | tee build.log | grep -E "error:|warning:|FAILED" | sort -u || true
+          test "${PIPESTATUS[0]}" -eq 0 && test -d build/Build/Products/Debug-iphonesimulator/Gym.app
+      - name: UI tests and accessibility audit
+        run: |
+          set -o pipefail
+          xcodebuild test-without-building -project Gym.xcodeproj -scheme Gym -destination 'platform=iOS Simulator,name=iPhone 17 Pro' \
+            -derivedDataPath build -resultBundlePath result.xcresult 2>&1 | grep -E "AUDIT|error:|Test Case|Executed|TEST"
+      - name: Screenshots
+        if: always()
+        run: |
+          xcrun xcresulttool export attachments --path result.xcresult --output-path raw
+          mkdir -p shots
+          python3 - <<'PY'
+          import json, re, shutil
+          for test in json.load(open("raw/manifest.json")):
+              for a in test["attachments"]:
+                  m = re.match(r"(\d\d-[a-z-]+)", a.get("suggestedHumanReadableName", ""))
+                  if m: shutil.copy(f"raw/{a['exportedFileName']}", f"shots/{m[1]}.png")
+          PY
+          scripts/print-shots.sh shots
