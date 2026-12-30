@@ -18,7 +18,9 @@ struct ActiveWorkoutView: View {
                     if let entry = active.exercises.first(where: { $0.id == currentID }) ?? active.exercises.first {
                         ExercisePage(entry: entry, position: position(of: entry, in: active), count: active.exercises.count) { offset in
                             move(offset, from: entry, in: active)
-                        } onLogged: { advanceIfDone(entry) }
+                        } show: { id in
+                            if id != entry.id { withAnimation(reduceMotion ? nil : .snappy) { currentID = id } }
+                        }
                         .id(entry.id)
                         .transition(.opacity)
                     } else {
@@ -88,15 +90,6 @@ struct ActiveWorkoutView: View {
         guard active.exercises.indices.contains(index) else { return }
         withAnimation(reduceMotion ? nil : .snappy) { currentID = active.exercises[index].id }
     }
-
-    private func advanceIfDone(_ entry: LoggedExercise) {
-        guard let active = model.data.active, active.exercises.first(where: { $0.id == entry.id })?.isComplete == true else { return }
-        let start = position(of: entry, in: active)
-        let rest = active.exercises[start...] + active.exercises[..<start]
-        if let next = rest.first(where: { !$0.isComplete }) {
-            withAnimation(reduceMotion ? nil : .snappy) { currentID = next.id }
-        }
-    }
 }
 
 private struct ExercisePage: View {
@@ -106,7 +99,7 @@ private struct ExercisePage: View {
     let position: Int
     let count: Int
     let move: (Int) -> Void
-    let onLogged: () -> Void
+    let show: (UUID) -> Void
 
     @State private var selectedID: UUID?
     @State private var showsDetail = false
@@ -121,8 +114,10 @@ private struct ExercisePage: View {
             ScrollView {
                 VStack(spacing: 20) {
                     header(exercise)
+                    turns
                     if let set = current { SetEditor(entry: entry, exercise: exercise, set: set) }
                     if let suggestion = model.suggestion(for: entry) { SuggestionNote(suggestion: suggestion) }
+                    lastTime(exercise)
                     sets(exercise)
                     TextField("Note", text: Binding(get: { entry.note }, set: { text in model.editEntry(entry.id) { $0.note = text } }), axis: .vertical)
                         .card(padding: 16)
@@ -136,7 +131,12 @@ private struct ExercisePage: View {
             .sheet(isPresented: $showsSwap) {
                 ExercisePicker(replacing: exercise) { new in
                     let fresh = model.entry(for: new)
-                    model.editEntry(entry.id) { $0.exerciseID = new.id; $0.sets = fresh.sets; $0.target = fresh.target }
+                    model.editEntry(entry.id) { $0.exerciseID = new.id; $0.sets = fresh.sets
+                        // A swap keeps its place in a superset.
+                        let superset = $0.target?.superset
+                        $0.target = fresh.target
+                        $0.target?.superset = superset
+                    }
                 }
             }
         }
@@ -147,7 +147,14 @@ private struct ExercisePage: View {
             HStack {
                 Button("Previous Exercise", systemImage: "chevron.left") { move(-1) }.disabled(position == 1)
                 Spacer()
-                Text("Exercise \(position) of \(count)").font(.subheadline.weight(.semibold)).foregroundStyle(Palette.secondary)
+                VStack(spacing: 2) {
+                    Text("Exercise \(position) of \(count)").font(.subheadline.weight(.semibold)).foregroundStyle(Palette.secondary)
+                    if let start = model.data.active?.start {
+                        Text(start, style: .timer).font(.subheadline.monospacedDigit()).foregroundStyle(Palette.secondary)
+                            .multilineTextAlignment(.center)
+                            .accessibilityLabel("Workout time").accessibilityValue(Text(start, style: .timer))
+                    }
+                }
                 Spacer()
                 Button("Next Exercise", systemImage: "chevron.right") { move(1) }.disabled(position == count)
             }
@@ -162,6 +169,7 @@ private struct ExercisePage: View {
                         Text(target.summary + (exercise.perSide ? " per side" : "")).font(.headline).foregroundStyle(Palette.secondary)
                             .accessibilityLabel("Goal: \(target.spoken)")
                     }
+                    if let partners { Label("Superset with \(partners)", systemImage: "link").font(.subheadline.weight(.semibold)).foregroundStyle(Palette.accent) }
                 }
                 if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
                 Menu {
@@ -177,6 +185,39 @@ private struct ExercisePage: View {
             }
         }
         .padding(.top, 4)
+    }
+
+    /// Names of the exercises done back to back with this one.
+    private var partners: String? {
+        guard let active = model.data.active, let index = active.exercises.firstIndex(where: { $0.id == entry.id }) else { return nil }
+        let names = active.superset(at: index).filter { $0 != index }.compactMap { active.exercises[$0].exercise?.name }
+        return names.isEmpty ? nil : names.formatted()
+    }
+
+    /// Exercises that take turns here. Only offered before the first set, so logged sets never change exercise.
+    @ViewBuilder private var turns: some View {
+        if let options = entry.target?.options, options.count > 1, entry.doneSets == 0 {
+            Menu {
+                ForEach(options.dropFirst().compactMap { ExerciseLibrary[$0] }) { option in
+                    Button(option.name) { model.choose(option.id, for: entry) }
+                }
+            } label: {
+                Label("Do Another One Today", systemImage: "arrow.triangle.2.circlepath")
+            }
+            .buttonStyle(.soft)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    @ViewBuilder private func lastTime(_ exercise: Exercise) -> some View {
+        let sets = model.lastTime(exercise)
+        if !sets.isEmpty {
+            let unit = model.data.profile.unit
+            Text("Last time: \(sets.map { $0.text(measure: exercise.measure, unit: unit) }.joined(separator: ", "))")
+                .font(.subheadline.monospacedDigit()).foregroundStyle(Palette.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 6)
+                .accessibilityLabel("Last time: \(sets.map { $0.spoken(measure: exercise.measure, unit: unit) }.joined(separator: "; "))")
+        }
     }
 
     private func sets(_ exercise: Exercise) -> some View {
@@ -217,7 +258,7 @@ private struct ExercisePage: View {
                     Button(position == count ? "Exercise Done" : "Next Exercise") { move(1) }.buttonStyle(.primary).disabled(position == count)
                 } else {
                     Button(set.isDone ? "Save Changes" : "Log Set \((entry.sets.firstIndex { $0.id == set.id } ?? 0) + 1)") {
-                        if !set.isDone { model.complete(set.id, in: entry); onLogged() }
+                        if !set.isDone, let next = model.complete(set.id, in: entry) { show(next) }
                         selectedID = nil
                     }
                     .buttonStyle(.primary)

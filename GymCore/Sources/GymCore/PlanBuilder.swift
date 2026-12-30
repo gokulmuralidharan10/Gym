@@ -13,6 +13,11 @@ public enum PlanBuilder {
         return Plan(name: "Your Adaptive Plan", detail: detail, source: .adaptive, weeks: 8, days: days, adapts: true)
     }
 
+    static func legDay(for profile: Profile) -> PlanDay {
+        var used: [String: Int] = [:]
+        return PlanDay(name: "Legs", exercises: fill([.squat, .hinge, .legExtension, .legCurl, .calves], profile: profile, used: &used))
+    }
+
     static func split(days: Int) -> [(String, [MovementPattern])] {
         let push: [MovementPattern] = [.horizontalPush, .verticalPush, .chestIsolation, .lateralRaise, .triceps]
         let pull: [MovementPattern] = [.verticalPull, .horizontalPull, .rearDelt, .biceps, .core]
@@ -54,7 +59,7 @@ public enum PlanBuilder {
     }
 
     private static func pick(_ pattern: MovementPattern, profile: Profile, used: [String: Int], excluding: [Exercise]) -> Exercise? {
-        ExerciseLibrary.available(with: profile.equipment)
+        ExerciseLibrary.available(for: profile)
             .filter { candidate in
                 candidate.pattern == pattern
                     && candidate.difficulty <= profile.experience.maxDifficulty

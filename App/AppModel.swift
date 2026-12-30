@@ -21,7 +21,13 @@ struct WorkoutSummary: Identifiable {
 final class AppModel {
     static let shared = AppModel()
 
-    var data: AppData { didSet { if data != oldValue { scheduleSave() } } }
+    var data: AppData {
+        didSet {
+            guard data != oldValue else { return }
+            if data.customExercises != oldValue.customExercises { ExerciseLibrary.setCustom(data.customExercises) }
+            scheduleSave()
+        }
+    }
     var tab: AppTab = .today
     var showsWorkout = false
     var summary: WorkoutSummary?
@@ -42,8 +48,10 @@ final class AppModel {
         #endif
         store = DataStore(url: url)
         data = store.load()
+        ExerciseLibrary.setCustom(data.customExercises)
         #if DEBUG
         if isDemo { data = .demo }
+        if ProcessInfo.processInfo.arguments.contains("-pass") { data.gym = Gym(name: "Sample Gym", pass: GymPass(contents: "SAMPLE-12345", format: .qr)) }
         if ProcessInfo.processInfo.arguments.contains("-light") { data.settings.appearance = .light }
         #endif
         TimerActions.handler = { [weak self] action in self?.handle(action) }
@@ -92,7 +100,7 @@ final class AppModel {
     }
 
     func follow(_ plan: Plan) {
-        data.plan = plan
+        data.follow(plan)
         syncWatch()
     }
 
@@ -124,15 +132,29 @@ final class AppModel {
         }
     }
 
-    func complete(_ setID: UUID, in entry: LoggedExercise) {
+    /// Logs a set, starts the rest when one is due, and returns the exercise to show next.
+    func complete(_ setID: UUID, in entry: LoggedExercise) -> UUID? {
         updateSet(setID, in: entry.id) { $0.isDone = true }
         Cues.shared.haptic(.success)
-        guard let active = data.active, let updated = active.exercises.first(where: { $0.id == entry.id }) else { return }
-        let nextName = updated.nextSetIndex != nil
-            ? updated.exercise?.name
-            : active.exercises.first { !$0.isComplete }?.exercise?.name
-        guard let nextName else { endRest(); return }
-        if data.settings.autoRest { startRest(entry.target?.rest ?? 90, next: nextName) }
+        guard let active = data.active, let next = active.next(after: entry.id) else { endRest(); return nil }
+        let name = active.exercises.first { $0.id == next.id }?.exercise?.name ?? ""
+        if !next.rests {
+            endRest()
+            if UIAccessibility.isVoiceOverRunning { AccessibilityNotification.Announcement("Next, \(name), no rest").post() }
+        } else if data.settings.autoRest { startRest(entry.target?.rest ?? 90, next: name) }
+        return next.id
+    }
+
+    /// Uses another of the exercises that take turns in this slot.
+    func choose(_ option: String, for entry: LoggedExercise) {
+        let plan = data.active?.planID == data.plan?.id ? data.plan : nil
+        data.active?.choose(option, for: entry.id, history: data.workouts, profile: data.profile, adapts: plan?.adapts ?? true,
+                            recoveryWeek: plan?.isRecoveryWeek ?? false, now: .now)
+    }
+
+    /// "35 kg × 10, 35 kg × 9": the sets from the last time this was done.
+    func lastTime(_ exercise: Exercise) -> [LoggedSet] {
+        data.workouts.lazy.map { $0.exercises.filter { $0.exerciseID == exercise.id }.flatMap(\.sets).filter(\.counts) }.first { !$0.isEmpty } ?? []
     }
 
     func editEntry(_ id: UUID, _ change: (inout LoggedExercise) -> Void) {

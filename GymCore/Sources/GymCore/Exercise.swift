@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 
 public enum MuscleGroup: String, Codable, CaseIterable, Sendable, Identifiable {
     case chest, back, shoulders, arms, quads, hamstrings, glutes, calves, core
@@ -71,6 +72,23 @@ public struct Exercise: Codable, Hashable, Identifiable, Sendable {
     public let perSide: Bool
     public let cues: [String]
 
+    /// An exercise the person added. No starting weight is guessed, because nothing is known about it.
+    public init(customID: String = "custom-" + UUID().uuidString, name: String, muscle: MuscleGroup, measure: Measure, perSide: Bool, tip: String) {
+        let tip = tip.trimmingCharacters(in: .whitespacesAndNewlines)
+        self.init(id: customID, name: name.trimmingCharacters(in: .whitespacesAndNewlines), primary: muscle, secondary: [],
+                  pattern: muscle.usualPattern, needs: [], measure: measure, difficulty: 1,
+                  increment: measure == .weightReps ? 2.5 : 0, startWeight: nil, perSide: perSide, cues: tip.isEmpty ? [] : [tip])
+    }
+
+    init(id: String, name: String, primary: MuscleGroup, secondary: [MuscleGroup], pattern: MovementPattern, needs: [Equipment],
+         measure: Measure, difficulty: Int, increment: Double, startWeight: Double?, perSide: Bool, cues: [String]) {
+        self.id = id; self.name = name; self.primary = primary; self.secondary = secondary; self.pattern = pattern; self.needs = needs
+        self.measure = measure; self.difficulty = difficulty; self.increment = increment; self.startWeight = startWeight
+        self.perSide = perSide; self.cues = cues
+    }
+
+    public var isCustom: Bool { id.hasPrefix("custom-") }
+
     public var isCompound: Bool {
         switch pattern {
         case .squat, .hinge, .lunge, .horizontalPush, .verticalPush, .horizontalPull, .verticalPull: true
@@ -83,7 +101,31 @@ public struct Exercise: Codable, Hashable, Identifiable, Sendable {
     }
 }
 
+private extension MuscleGroup {
+    var usualPattern: MovementPattern {
+        switch self {
+        case .chest: .chestIsolation
+        case .back: .horizontalPull
+        case .shoulders: .lateralRaise
+        case .arms: .biceps
+        case .quads: .legExtension
+        case .hamstrings: .legCurl
+        case .glutes: .hinge
+        case .calves: .calves
+        case .core: .core
+        }
+    }
+}
+
 public enum ExerciseLibrary {
+    /// The person's own exercises, so a saved identifier can be looked up from anywhere.
+    private static let custom = Mutex<[String: Exercise]>([:])
+
+    public static func setCustom(_ exercises: [Exercise]) {
+        let table = Dictionary(exercises.map { ($0.id, $0) }, uniquingKeysWith: { $1 })
+        custom.withLock { $0 = table }
+    }
+
     public static let all: [Exercise] = [
         // MARK: Squat
         ex("back-squat", "Back Squat", .quads, [.glutes, .core], .squat, [.barbell], 2, 2.5, 30,
@@ -123,6 +165,8 @@ public enum ExerciseLibrary {
            "Set the bench to about 30 degrees.", "Lower to your upper chest.", "Keep your wrists stacked."),
         ex("dumbbell-bench", "Dumbbell Bench Press", .chest, [.shoulders, .arms], .horizontalPush, [.dumbbells, .bench], 1, 2, 12,
            "Lower until you feel a stretch.", "Elbows about 45 degrees from your body.", "Press up and slightly in."),
+        ex("incline-dumbbell-bench", "Incline Dumbbell Press", .chest, [.shoulders, .arms], .horizontalPush, [.dumbbells, .bench], 1, 2, 10,
+           "Set the bench to about 30 degrees.", "Lower until you feel a stretch in your upper chest.", "Press up and slightly in."),
         ex("machine-chest-press", "Machine Chest Press", .chest, [.shoulders, .arms], .horizontalPush, [.machines], 1, 5, 25,
            "Handles level with mid-chest.", "Keep your back on the pad.", "Return slowly."),
         ex("dumbbell-floor-press", "Dumbbell Floor Press", .chest, [.arms], .horizontalPush, [.dumbbells], 1, 2, 12,
@@ -161,24 +205,40 @@ public enum ExerciseLibrary {
            "Slight bend in your elbows.", "Bring your hands together in an arc.", "Open slowly."),
         ex("dumbbell-fly", "Dumbbell Fly", .chest, [], .chestIsolation, [.dumbbells, .bench], 1, 1, 6,
            "Move only at the shoulder.", "Stop when you feel a stretch.", "Imagine hugging a barrel."),
+        ex("machine-fly", "Chest Fly Machine", .chest, [], .chestIsolation, [.machines], 1, 5, 20,
+           "Set the handles level with your chest.", "Keep a slight bend in your elbows.", "Open slowly until you feel a stretch."),
         ex("lateral-raise", "Dumbbell Lateral Raise", .shoulders, [], .lateralRaise, [.dumbbells], 1, 1, 5,
            "Lead with your elbows.", "Stop at shoulder height.", "Lower slower than you lift."),
         ex("cable-lateral-raise", "Cable Lateral Raise", .shoulders, [], .lateralRaise, [.cables], 1, 1.25, 2.5, side: true,
            "Cable passes behind or in front of you.", "Keep your shoulder down.", "Pause at the top."),
+        ex("leaning-cable-raise", "Leaning Cable Lateral Raise", .shoulders, [], .lateralRaise, [.cables], 2, 1.25, 2.5, side: true,
+           "Hold the frame and lean away from the cable.", "Lead with your elbow.", "Stop at shoulder height, then lower slowly."),
         ex("face-pull", "Face Pull", .shoulders, [.back], .rearDelt, [.cables], 1, 2.5, 10,
            "Pull toward your forehead.", "Finish with your knuckles pointing back.", "Keep your ribs down."),
         ex("rear-delt-fly", "Rear Delt Fly", .shoulders, [.back], .rearDelt, [.dumbbells], 1, 1, 4,
            "Hinge forward with a flat back.", "Open your arms wide.", "Avoid swinging."),
+        ex("machine-rear-delt", "Rear Delt Fly Machine", .shoulders, [.back], .rearDelt, [.machines], 1, 5, 15,
+           "Chest against the pad.", "Open your arms wide without shrugging.", "Return slowly."),
         ex("barbell-curl", "Barbell Curl", .arms, [], .biceps, [.barbell], 1, 2.5, 15,
            "Elbows by your sides.", "Lift without leaning back.", "Lower all the way."),
         ex("dumbbell-curl", "Dumbbell Curl", .arms, [], .biceps, [.dumbbells], 1, 1, 7,
            "Turn your palms up as you lift.", "Keep your elbows still.", "Lower with control."),
         ex("cable-curl", "Cable Curl", .arms, [], .biceps, [.cables], 1, 2.5, 12.5,
            "Stand tall, elbows still.", "Squeeze at the top.", "Resist on the way down."),
+        ex("rope-hammer-curl", "Rope Hammer Curl", .arms, [], .biceps, [.cables], 1, 2.5, 12.5,
+           "Set the cable low and hold the rope with palms facing in.", "Keep your elbows by your sides.", "Lower all the way."),
+        ex("reverse-cable-curl", "Reverse Cable Curl", .arms, [], .biceps, [.cables], 1, 2.5, 10,
+           "Set the cable low and hold the bar with palms facing down.", "Keep your wrists straight.", "Lower slowly to work your forearms."),
+        ex("preacher-machine", "Preacher Curl Machine", .arms, [], .biceps, [.machines], 1, 5, 15,
+           "Upper arms flat on the pad.", "Curl without lifting your elbows.", "Stop just short of locking out."),
         ex("triceps-pushdown", "Triceps Pushdown", .arms, [], .triceps, [.cables], 1, 2.5, 12.5,
            "Pin your elbows to your sides.", "Straighten fully.", "Stop when your forearms are level."),
         ex("overhead-triceps", "Overhead Triceps Extension", .arms, [], .triceps, [.dumbbells], 1, 2, 10,
            "Elbows point forward.", "Lower behind your head.", "Keep your ribs down."),
+        ex("rope-overhead-triceps", "Overhead Rope Triceps Extension", .arms, [], .triceps, [.cables], 1, 2.5, 10,
+           "Face away from the cable, rope behind your head.", "Keep your elbows pointing forward.", "Straighten fully and spread the rope."),
+        ex("cross-body-triceps", "Cross-Body Cable Triceps Extension", .arms, [], .triceps, [.cables], 1, 1.25, 5, side: true,
+           "Reach across your body for the cable.", "Keep your upper arm still.", "Straighten down and out to your side."),
         ex("close-grip-push-up", "Close-Grip Push-Up", .arms, [.chest], .triceps, [], 2, reps: true,
            "Hands under your chest.", "Elbows brush your sides.", "Drop to your knees to make it easier."),
         ex("leg-extension", "Leg Extension", .quads, [], .legExtension, [.machines], 1, 5, 20,
@@ -226,15 +286,17 @@ public enum ExerciseLibrary {
 
     private static let index: [String: Exercise] = Dictionary(uniqueKeysWithValues: all.map { ($0.id, $0) })
 
-    public static subscript(id: String) -> Exercise? { index[id] }
+    public static subscript(id: String) -> Exercise? { index[id] ?? custom.withLock { $0[id] } }
 
     public static func available(with equipment: Set<Equipment>) -> [Exercise] {
         all.filter { $0.isAvailable(with: equipment) }
     }
 
+    public static func available(for profile: Profile) -> [Exercise] { all.filter(profile.canDo) }
+
     /// Other exercises that train the same pattern, most similar difficulty first.
-    public static func alternatives(to exercise: Exercise, equipment: Set<Equipment>) -> [Exercise] {
-        available(with: equipment)
+    public static func alternatives(to exercise: Exercise, profile: Profile) -> [Exercise] {
+        available(for: profile)
             .filter { $0.id != exercise.id && ($0.pattern == exercise.pattern) }
             .sorted { abs($0.difficulty - exercise.difficulty) < abs($1.difficulty - exercise.difficulty) }
     }

@@ -59,7 +59,8 @@ Test these before you submit, because they cannot be checked in a simulator:
 >
 > FOLLOW A PLAN
 > - An adaptive plan built for your goal, days and equipment. It suggests your next weight from what you logged.
-> - Five ready-made programs, including Push Pull Legs and a no-equipment plan.
+> - Ready-made programs, including Push Pull Legs and a no-equipment plan.
+> - Your own plan, with your own exercises, supersets and exercises that take turns. GymAI suggests ways to improve it, and a code lets you share it.
 > - A coach you can ask for a plan in your own words. It runs on your iPhone and needs a device with Apple Intelligence turned on.
 >
 > SEE PROGRESS
@@ -87,6 +88,7 @@ Test these before you submit, because they cannot be checked in a simulator:
 > No sign-in is needed. Answer the four setup questions to reach the main screen.
 > Background audio: start a session in the Core tab, then lock the phone. Spoken and sound cues mark each work and rest period.
 > Apple Health: turned on in Settings (the gear on the Today tab). The app only writes workouts.
+> Gym pass: optional, in Settings, My Gym. The person adds a screenshot of a code they already have, and it stays on the device.
 > Coach: Plan tab, then Coach. It uses Apple's on-device Foundation Models framework and needs Apple Intelligence. Suggested plans only use exercises from the app's own list, and the person reviews a plan before following it.
 
 ## 6. Submit

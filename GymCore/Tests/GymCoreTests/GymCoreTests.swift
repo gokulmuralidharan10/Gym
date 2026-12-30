@@ -10,6 +10,20 @@ private func done(_ id: String, _ weight: Double, _ reps: [Int], on date: Date) 
             exercises: [LoggedExercise(exerciseID: id, sets: reps.map { LoggedSet(weight: weight, reps: $0, isDone: true) })])
 }
 
+/// Four days with a superset, exercises that take turns, and an order that can be improved.
+private func samplePlan() -> Plan {
+    func p(_ id: String, _ alternates: [String]? = nil) -> PlannedExercise { PlannedExercise(exerciseID: id, sets: 3, low: 8, high: 12, rest: 90, alternates: alternates) }
+    func triceps() -> PlannedExercise { p("cross-body-triceps", ["rope-overhead-triceps", "triceps-pushdown"]) }
+    var pull = PlanDay(name: "Pull", exercises: [p("lat-pulldown"), p("machine-row"), p("rope-hammer-curl"), p("cable-curl"), p("machine-rear-delt"), p("preacher-machine")])
+    pull.setLinkedToNext(2, true)
+    return Plan(name: "Sample Split", detail: "", source: .custom, weeks: 0, days: [
+        PlanDay(name: "Push", exercises: [p("bench-press"), p("overhead-press"), p("dumbbell-bench"), triceps(), triceps()]),
+        pull,
+        PlanDay(name: "Chest and Back", exercises: [p("bench-press"), p("machine-row")]),
+        PlanDay(name: "Shoulders and Arms", exercises: [p("overhead-press"), triceps(), triceps()]),
+    ], adapts: true)
+}
+
 @Suite struct LibraryTests {
     @Test func everyExerciseIsUsable() {
         #expect(Set(ExerciseLibrary.all.map(\.id)).count == ExerciseLibrary.all.count)
@@ -242,7 +256,246 @@ private func done(_ id: String, _ weight: Double, _ reps: [Int], on date: Date) 
     }
     @Test func promptStaysSmall() {
         var data = AppData()
+        data.plan = samplePlan()
         for i in 0..<10 { data.record(done("bench-press", 60, [8], on: days(-Double(i)))) }
-        #expect(CoachPrompt.instructions(data: data, now: now).count < 4500)
+        let prompt = CoachPrompt.instructions(data: data, now: now)
+        #expect(prompt.count < 5500, "\(prompt.count)")
+        #expect(prompt.contains("Preacher Curl Machine"))
+    }
+}
+
+@Suite struct OwnPlanTests {
+    let triceps: Set = ["cross-body-triceps", "rope-overhead-triceps", "triceps-pushdown"]
+
+    func finish(_ workout: Workout, on date: Date) -> Workout {
+        var workout = workout
+        workout.start = date
+        for e in workout.exercises.indices { for s in workout.exercises[e].sets.indices { workout.exercises[e].sets[s].isDone = true } }
+        return workout.finished(at: date + 3600)
+    }
+
+    @Test func tricepsTakeTurnsEvenly() {
+        let plan = samplePlan()
+        var history: [Workout] = [], used: [[String]] = []
+        for round in 0..<6 {
+            let day = plan.days[round % 2 == 0 ? 0 : 3]
+            let workout = Workout.from(day, plan: plan, history: history, profile: Profile(), now: days(Double(round)))
+            #expect(workout.exercises.count == day.exercises.count)
+            used.append(workout.exercises.map(\.exerciseID).filter(triceps.contains))
+            history.insert(finish(workout, on: days(Double(round))), at: 0)
+        }
+        #expect(used.allSatisfy { Set($0).count == 2 })
+        #expect(Dictionary(grouping: used.flatMap { $0 }, by: { $0 }).values.allSatisfy { $0.count == 4 })
+        #expect(zip(used, used.dropFirst()).allSatisfy { $0 != $1 })
+    }
+
+    @Test func choosingAnotherOptionTradesPlaces() {
+        let plan = samplePlan()
+        var workout = Workout.from(plan.days[0], plan: plan, history: [], profile: Profile(), now: now)
+        let slots = workout.exercises.indices.filter { triceps.contains(workout.exercises[$0].exerciseID) }
+        let first = workout.exercises[slots[0]], second = workout.exercises[slots[1]]
+        workout.choose(second.exerciseID, for: first.id, history: [], profile: Profile(), adapts: true, recoveryWeek: false, now: now)
+        #expect(workout.exercises[slots[0]].exerciseID == second.exerciseID && workout.exercises[slots[0]].id == first.id)
+        #expect(workout.exercises[slots[1]].exerciseID == first.exerciseID)
+        #expect(Set(workout.exercises[slots[0]].target!.options) == triceps)
+        workout.exercises[slots[0]].sets[0].isDone = true
+        let before = workout
+        workout.choose("triceps-pushdown", for: first.id, history: [], profile: Profile(), adapts: true, recoveryWeek: false, now: now)
+        #expect(workout == before)
+    }
+
+    @Test func supersetsRestAfterThePair() {
+        let plan = samplePlan()
+        var workout = Workout.from(plan.days[1], plan: plan, history: [], profile: Profile(), now: now)
+        let a = workout.exercises[2].id, b = workout.exercises[3].id
+        func log(_ index: Int) -> (id: UUID, rests: Bool)? {
+            let set = workout.exercises[index].nextSetIndex!
+            workout.exercises[index].sets[set].isDone = true
+            return workout.next(after: workout.exercises[index].id)
+        }
+        for _ in 0..<2 {
+            #expect(log(2)! == (b, false))
+            #expect(log(3)! == (a, true))
+        }
+        #expect(log(2)! == (b, false))
+        #expect(log(3)! == (workout.exercises[4].id, true))
+        #expect(log(0)! == (workout.exercises[0].id, true))
+        for e in workout.exercises.indices { for s in workout.exercises[e].sets.indices { workout.exercises[e].sets[s].isDone = true } }
+        #expect(workout.next(after: a) == nil)
+    }
+
+    @Test func linkingAndUnlinking() {
+        var day = PlanDay(name: "D", exercises: ["push-up", "plank", "crunch", "dead-bug"].map { PlannedExercise(exerciseID: $0, sets: 3, low: 8, high: 12, rest: 60) })
+        let apart = day.estimatedMinutes
+        day.setLinkedToNext(0, true); day.setLinkedToNext(1, true)
+        #expect(day.isLinkedToNext(0) && day.isLinkedToNext(1) && !day.isLinkedToNext(2) && day.isInSuperset(2) && !day.isInSuperset(3))
+        #expect(day.estimatedMinutes < apart)
+        day.setLinkedToNext(0, false)
+        #expect(!day.isInSuperset(0) && day.isLinkedToNext(1))
+        day.setLinkedToNext(2, true); day.setLinkedToNext(0, true)
+        #expect((0..<3).allSatisfy(day.isLinkedToNext))
+        day.setLinkedToNext(3, true)
+        #expect(!day.isLinkedToNext(3))
+        // Moving one away ends its superset without touching the others.
+        day.exercises.append(PlannedExercise(exerciseID: "crunch", sets: 1, low: 1, high: 1, rest: 0))
+        day.exercises.append(day.exercises.remove(at: 1))
+        #expect(!day.isInSuperset(5) && day.isLinkedToNext(0))
+    }
+
+    @Test func ongoingPlansNeverEnd() {
+        var plan = samplePlan()
+        plan.completed = 401
+        #expect(plan.source == .custom && !plan.isFinished && !plan.isRecoveryWeek && plan.weekText == "Week 101" && plan.nextDay?.name == "Pull")
+        #expect(plan.progress == 0)
+    }
+
+    @Test func changingDaysKeepsTheNextOne() {
+        var plan = samplePlan()
+        plan.completed = 6
+        let next = plan.nextDay!.id
+        plan.setDays(Array(plan.days.dropFirst()))
+        #expect(plan.nextDay?.id == next && plan.currentWeek == 2)
+        plan.setDays(plan.days.filter { $0.id != next })
+        #expect(plan.nextDay != nil)
+        plan.setDays([])
+        #expect(plan.nextDay == nil && plan.completed == 0)
+    }
+
+    @Test func ownPlansSurviveSwitching() {
+        var data = AppData()
+        data.follow(PlanBuilder.build(for: Profile()))
+        let mine = samplePlan()
+        data.follow(mine)
+        #expect(data.savedPlans.isEmpty)
+        data.follow(PlanBuilder.build(for: Profile()))
+        #expect(data.savedPlans == [mine])
+        data.follow(mine)
+        #expect(data.savedPlans.isEmpty && data.plan == mine)
+    }
+
+    @Test func customExercisesWorkEverywhere() throws {
+        var data = AppData()
+        let mine = Exercise(name: " Landmine Press ", muscle: .chest, measure: .weightReps, perSide: true, tip: "")
+        data.save(mine)
+        ExerciseLibrary.setCustom(data.customExercises)
+        #expect(mine.isCustom && ExerciseLibrary[mine.id]?.name == "Landmine Press" && mine.cues.isEmpty)
+        let target = PlanBuilder.target(for: mine, profile: data.profile)
+        let first = Progression.suggest(target, history: [], profile: data.profile, adapts: true, recoveryWeek: false, now: now)
+        #expect(first?.weight == 0 && first?.change == .first)
+        data.record(done(mine.id, 22.5, [15, 15, 15], on: days(-2)))
+        #expect(Progression.suggest(target, history: data.workouts, profile: data.profile, adapts: true, recoveryWeek: false, now: now)?.weight == 25)
+        #expect(Stats.trend(for: mine, in: [done(mine.id, 20, [10], on: now)]).count == 1)
+        data.save(Exercise(customID: mine.id, name: "Renamed", muscle: .chest, measure: .weightReps, perSide: true, tip: "Slow"))
+        #expect(data.customExercises.count == 1 && data.myExercises.first?.name == "Renamed")
+        data.hiddenExercises.insert(mine.id)
+        #expect(data.myExercises.isEmpty && ExerciseLibrary[mine.id] != nil)
+        #expect(try DataStore.decoder.decode(AppData.self, from: DataStore.encoder.encode(data)) == data)
+    }
+
+    @Test func plansSavedBeforeThisStillLoad() throws {
+        let old = #"{"id":"6F9619FF-8B86-D011-B42D-00C04FC964FF","exerciseID":"plank","sets":3,"low":20,"high":40,"rest":45}"#
+        let item = try DataStore.decoder.decode(PlannedExercise.self, from: Data(old.utf8))
+        #expect(item.superset == nil && item.options == ["plank"])
+    }
+}
+
+@Suite struct PlanReviewTests {
+    let plan = samplePlan()
+    func tips(_ plan: Plan, history: [Workout] = [], profile: Profile = Profile(), gym: Gym? = nil) -> [PlanTip] {
+        PlanReview.tips(for: plan, history: history, profile: profile, gym: gym)
+    }
+
+    @Test func findsBetterOrders() throws {
+        let days = try #require(tips(plan).first { $0.id.hasPrefix("days-") }?.improved)
+        #expect(days.days.map(\.name) == ["Push", "Pull", "Shoulders and Arms", "Chest and Back"])
+        let walk = try #require(tips(plan).first { $0.title == "Less walking in Pull" }?.improved)
+        #expect(walk.days[1].exercises.map(\.exerciseID) == ["lat-pulldown", "machine-row", "machine-rear-delt", "preacher-machine", "rope-hammer-curl", "cable-curl"])
+        #expect(walk.days[1].isLinkedToNext(4))
+        #expect(!tips(plan).contains { $0.id.hasPrefix("heavy") })
+    }
+
+    @Test func applyingEveryTipSettles() {
+        var plan = plan, rounds = 0
+        while let next = tips(plan).first(where: { $0.improved != nil })?.improved, rounds < 20 {
+            #expect(next != plan)
+            plan = next; rounds += 1
+        }
+        #expect(rounds < 20 && plan.days.contains { $0.name == "Legs" })
+    }
+
+    @Test func bigLiftsComeFirst() throws {
+        var plan = plan
+        plan.days[0].exercises.move(from: 3)
+        let improved = try #require(tips(plan).first { $0.id.hasPrefix("heavy") }?.improved)
+        #expect(improved.days[0].exercises.prefix(3).allSatisfy { $0.exercise!.isCompound })
+        #expect(improved.days[0].exercises.count == 5)
+    }
+
+    @Test func missingMachinesAreSwapped() throws {
+        var profile = Profile()
+        profile.unavailable = ["machine-row"]
+        let found = tips(plan, profile: profile).filter { $0.id.hasPrefix("missing") }
+        #expect(found.count == 2)
+        let improved = try #require(found.first?.improved)
+        #expect(!improved.days[1].exercises.contains { $0.exerciseID == "machine-row" })
+        for count in 1...6 {
+            profile.daysPerWeek = count
+            #expect(!PlanBuilder.build(for: profile).days.flatMap(\.exercises).contains { $0.exerciseID == "machine-row" })
+        }
+    }
+
+    @Test func noticesStalls() {
+        func history(_ weights: [Double]) -> [Workout] { weights.enumerated().map { done("machine-row", $1, [10], on: days(Double($0) * 4 - 40)) } }
+        #expect(tips(plan, history: history([50, 50, 50, 50, 50])).contains { $0.id.hasPrefix("stalled") })
+        #expect(!tips(plan, history: history([50, 50, 50, 50, 55])).contains { $0.id.hasPrefix("stalled") })
+        #expect(!tips(plan, history: history([50, 50, 50, 50])).contains { $0.id.hasPrefix("stalled") })
+    }
+
+    @Test func builtPlansAreLeftAlone() {
+        #expect(tips(PlanBuilder.build(for: Profile())).isEmpty)
+        for program in ProgramLibrary.all { #expect(tips(program.plan()).isEmpty) }
+        #expect(tips(Plan(name: "", detail: "", source: .custom, weeks: 0, days: [PlanDay(name: "A", exercises: [])], adapts: true)).isEmpty)
+    }
+
+    @Test func gymCodeIsNotExported() throws {
+        var data = AppData()
+        data.gym = Gym(name: "G", pass: GymPass(contents: "SECRET", format: .qr))
+        #expect(!String(decoding: try DataStore.encoder.encode(data.forExport), as: UTF8.self).contains("SECRET"))
+        #expect(data.gym?.pass != nil)
+    }
+}
+
+private extension [PlannedExercise] {
+    /// Moves one exercise to the front.
+    mutating func move(from index: Int) { insert(remove(at: index), at: 0) }
+}
+
+@Suite struct PlanCodeTests {
+    /// Everything except identifiers, which are new on every read.
+    func shape(_ plan: Plan) -> [String] {
+        plan.days.flatMap { day in [day.name] + day.exercises.enumerated().map { "\($1.options) \($1.summary) \($1.rest) \(day.isLinkedToNext($0))" } }
+    }
+
+    @Test func roundTrips() throws {
+        let plan = samplePlan(), code = PlanCode.make(plan)
+        let read = try PlanCode.read("Here you go:\n  " + code.prefix(100) + "\n" + code.dropFirst(100) + "\n")
+        #expect(shape(read.plan) == shape(plan) && read.plan.name == plan.name && read.plan.id != plan.id && read.plan.isOngoing)
+        #expect(Set(read.plan.days.flatMap(\.exercises).map(\.id)).count == plan.days.flatMap(\.exercises).count)
+        for program in ProgramLibrary.all { #expect(try shape(PlanCode.read(PlanCode.make(program.plan())).plan) == shape(program.plan())) }
+    }
+
+    @Test func badCodesAreRefused() {
+        let code = PlanCode.make(samplePlan())
+        for bad in ["", "hello", "GYMAI1-", "GYMAI1-abc", String(code.dropLast(40)), String(repeating: "x", count: 70_000)] {
+            #expect(throws: PlanCode.Problem.self) { try PlanCode.read(bad) }
+        }
+    }
+
+    @Test func hostileValuesAreLimited() throws {
+        let json = #"{"n":"","s":["plank/999/-5/99999/-1/0/plank+nope","nope/1/1/1/1/0/","x"],"d":[{"n":"","x":[0,1,2,99,-1]}],"c":[{"i":"bench-press","n":"Fake","m":"core","w":"time","p":false,"t":""}]}"#
+        let read = try PlanCode.read(PlanCode.prefix + Data(json.utf8).base64EncodedString().replacingOccurrences(of: "=", with: "").replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_"))
+        let item = try #require(read.plan.days.first?.exercises.first)
+        #expect(read.plan.days[0].exercises.count == 1 && read.exercises.isEmpty && read.plan.name == "My Plan" && read.plan.days[0].name == "Day 1")
+        #expect(item.sets == 10 && item.low == 1 && item.high == 300 && item.rest == 0 && item.alternates == nil)
     }
 }

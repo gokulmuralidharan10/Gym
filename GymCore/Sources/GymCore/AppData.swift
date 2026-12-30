@@ -42,6 +42,15 @@ public struct AppData: Codable, Hashable, Sendable {
     /// The workout in progress, kept so a crash or restart loses nothing.
     public var active: Workout?
     public var routines: [CoreRoutine] = []
+    /// Exercises the person added.
+    public var customExercises: [Exercise] = []
+    /// Added exercises that were deleted. They leave the lists but keep their name in past workouts.
+    public var hiddenExercises: Set<String> = []
+    /// The person's own plans that are not being followed right now.
+    public var savedPlans: [Plan] = []
+    public var gym: Gym?
+    /// Plan tips the person does not want to see again.
+    public var hiddenTips: Set<String> = []
 
     public init() {}
 
@@ -54,6 +63,43 @@ public struct AppData: Codable, Hashable, Sendable {
         workouts = try c.decodeIfPresent([Workout].self, forKey: .workouts) ?? []
         active = try c.decodeIfPresent(Workout.self, forKey: .active)
         routines = try c.decodeIfPresent([CoreRoutine].self, forKey: .routines) ?? []
+        customExercises = try c.decodeIfPresent([Exercise].self, forKey: .customExercises) ?? []
+        hiddenExercises = try c.decodeIfPresent(Set<String>.self, forKey: .hiddenExercises) ?? []
+        savedPlans = try c.decodeIfPresent([Plan].self, forKey: .savedPlans) ?? []
+        gym = try c.decodeIfPresent(Gym.self, forKey: .gym)
+        hiddenTips = try c.decodeIfPresent(Set<String>.self, forKey: .hiddenTips) ?? []
+    }
+
+    /// The person's own exercises that can still be picked, by name.
+    public var myExercises: [Exercise] {
+        customExercises.filter { !hiddenExercises.contains($0.id) }.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    }
+
+    /// Adds an exercise, or updates it when it was added before.
+    public mutating func save(_ exercise: Exercise) {
+        if let index = customExercises.firstIndex(where: { $0.id == exercise.id }) { customExercises[index] = exercise } else { customExercises.append(exercise) }
+    }
+
+    public var planTips: [PlanTip] {
+        guard let plan else { return [] }
+        return PlanReview.tips(for: plan, history: workouts, profile: profile, gym: gym).filter { !hiddenTips.contains($0.id) }
+    }
+
+    /// A copy that is safe to share: the gym entry code stays on the phone.
+    public var forExport: AppData {
+        var copy = self
+        copy.gym?.pass = nil
+        return copy
+    }
+
+    /// Switches plan. A plan the person made themselves is kept, so they can come back to it.
+    public mutating func follow(_ new: Plan) {
+        if let old = plan, old.source == .custom, old.id != new.id {
+            savedPlans.removeAll { $0.id == old.id }
+            savedPlans.insert(old, at: 0)
+        }
+        savedPlans.removeAll { $0.id == new.id }
+        plan = new
     }
 
     public var allRoutines: [CoreRoutine] { routines + CoreRoutine.builtIn }

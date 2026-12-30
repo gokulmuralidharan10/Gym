@@ -5,24 +5,48 @@ struct ExercisePicker: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     var replacing: Exercise?
+    var similarTo: Exercise?
     var coreOnly = false
     let choose: (Exercise) -> Void
 
     @State private var search = ""
     @State private var muscle: MuscleGroup?
     @State private var onlyMine = true
+    @State private var creates = false
+    @State private var editing: Exercise?
 
-    init(replacing: Exercise? = nil, coreOnly: Bool = false, choose: @escaping (Exercise) -> Void) {
-        self.replacing = replacing; self.coreOnly = coreOnly; self.choose = choose
+    init(replacing: Exercise? = nil, similarTo: Exercise? = nil, coreOnly: Bool = false, choose: @escaping (Exercise) -> Void) {
+        self.replacing = replacing; self.similarTo = similarTo ?? replacing; self.coreOnly = coreOnly; self.choose = choose
     }
 
     var body: some View {
         NavigationStack {
             List {
-                if let replacing, search.isEmpty, muscle == nil {
-                    let similar = ExerciseLibrary.alternatives(to: replacing, equipment: model.data.profile.equipment)
+                Section {
+                    if results.isEmpty && mine.isEmpty { Text("Nothing matches. You can add it yourself.").foregroundStyle(Palette.secondary) }
+                    Button(typed.isEmpty ? "Create Your Own" : "Create \u{201C}\(typed)\u{201D}", systemImage: "plus") { creates = true }
+                        .font(.body.weight(.semibold)).foregroundStyle(Palette.accent)
+                }
+                .listRowBackground(Palette.surface)
+                if !mine.isEmpty {
+                    Section("My exercises") {
+                        ForEach(mine) { exercise in
+                            row(exercise).swipeActions {
+                                Button("Delete", systemImage: "trash", role: .destructive) { model.data.hiddenExercises.insert(exercise.id) }
+                                Button("Edit", systemImage: "pencil") { editing = exercise }
+                            }
+                            .contextMenu {
+                                Button("Edit", systemImage: "pencil") { editing = exercise }
+                                Button("Delete", systemImage: "trash", role: .destructive) { model.data.hiddenExercises.insert(exercise.id) }
+                            }
+                        }
+                    }
+                    .listRowBackground(Palette.surface)
+                }
+                if let similarTo, search.isEmpty, muscle == nil {
+                    let similar = ExerciseLibrary.alternatives(to: similarTo, profile: model.data.profile)
                     if !similar.isEmpty {
-                        Section("Similar to \(replacing.name)") { ForEach(similar) { row($0) } }.listRowBackground(Palette.surface)
+                        Section("Similar to \(similarTo.name)") { ForEach(similar) { row($0) } }.listRowBackground(Palette.surface)
                     }
                 }
                 ForEach(MuscleGroup.allCases.filter { (muscle == nil || $0 == muscle) && (!coreOnly || $0 == .core) }) { group in
@@ -33,7 +57,6 @@ struct ExercisePicker: View {
                 }
             }
             .page()
-            .overlay { if results.isEmpty { ContentUnavailableView.search(text: search) } }
             .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search exercises")
             .navigationTitle(replacing == nil ? "Add Exercise" : "Swap Exercise").navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -50,12 +73,23 @@ struct ExercisePicker: View {
                     }
                 }
             }
+            .sheet(isPresented: $creates) {
+                ExerciseEditor(name: typed, muscle: muscle ?? similarTo?.primary, coreOnly: coreOnly) { new in
+                    choose(new)
+                    dismiss()
+                }
+            }
+            .sheet(item: $editing) { ExerciseEditor(existing: $0) { _ in } }
         }
     }
 
-    private var results: [Exercise] {
-        let pool = onlyMine ? ExerciseLibrary.available(with: model.data.profile.equipment) : ExerciseLibrary.all
-        return pool.filter { search.isEmpty || $0.name.localizedStandardContains(search) || $0.primary.name.localizedStandardContains(search) }
+    private var typed: String { search.trimmingCharacters(in: .whitespaces) }
+
+    private var mine: [Exercise] { matching(model.data.myExercises) }
+    private var results: [Exercise] { matching(onlyMine ? ExerciseLibrary.available(for: model.data.profile) : ExerciseLibrary.all) }
+
+    private func matching(_ pool: [Exercise]) -> [Exercise] {
+        pool.filter { (!coreOnly || $0.primary == .core) && (muscle == nil || $0.primary == muscle) }.filter { search.isEmpty || $0.name.localizedStandardContains(search) || $0.primary.name.localizedStandardContains(search) }
     }
 
     private func row(_ exercise: Exercise) -> some View {
@@ -67,7 +101,7 @@ struct ExercisePicker: View {
                 ExerciseBadge(exercise: exercise)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(exercise.name).font(.headline).foregroundStyle(Palette.ink)
-                    Text(exercise.needs.isEmpty ? "No equipment" : exercise.needs.map(\.name).formatted()).font(.subheadline).foregroundStyle(Palette.secondary)
+                    Text(exercise.isCustom ? "\(exercise.primary.name), added by you" : exercise.needs.isEmpty ? "No equipment" : exercise.needs.map(\.name).formatted()).font(.subheadline).foregroundStyle(Palette.secondary)
                 }
             }
         }
