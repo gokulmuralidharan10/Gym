@@ -373,6 +373,33 @@ private func samplePlan() -> Plan {
         #expect(data.savedPlans.isEmpty && data.plan == mine)
     }
 
+    @Test func startedProgramsKeepTheirPlace() throws {
+        var data = AppData()
+        var program = try #require(ProgramLibrary.all.first).plan()
+        data.follow(program)
+        data.follow(samplePlan())
+        #expect(data.savedPlans.isEmpty, "A program that was never started can be picked again")
+        data.follow(program)
+        program.completed = 5
+        data.plan = program
+        let adaptive = PlanBuilder.build(for: Profile())
+        data.follow(adaptive)
+        #expect(data.savedPlans.contains(program))
+        // A workout finished after switching still counts for the plan it came from.
+        var workout = Workout(title: "Late", start: .now)
+        workout.planID = program.id
+        workout.exercises = [LoggedExercise(exerciseID: "push-up", sets: [LoggedSet(reps: 5, isDone: true)])]
+        data.record(workout)
+        #expect(data.savedPlans.first { $0.id == program.id }?.completed == 6 && data.plan?.completed == 0)
+        let saved = try #require(data.savedPlans.first { $0.id == program.id })
+        data.follow(saved)
+        #expect(data.plan?.completed == 6 && !data.savedPlans.contains { $0.id == program.id })
+        // A finished program is not kept.
+        data.plan?.completed = program.totalWorkouts
+        data.follow(adaptive)
+        #expect(!data.savedPlans.contains { $0.id == program.id })
+    }
+
     @Test func customExercisesWorkEverywhere() throws {
         var data = AppData()
         let mine = Exercise(name: " Landmine Press ", muscle: .chest, measure: .weightReps, perSide: true, tip: "")

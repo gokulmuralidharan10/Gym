@@ -51,6 +51,9 @@ Test these before you submit, because they cannot be checked in a simulator:
 
 > GymAI keeps your training simple. Open it, see today's workout and start lifting.
 >
+> KNOW WHAT TO DO
+> Moving drawings show how to do every built-in exercise, with short tips. You can also pause them to see the start and finish.
+>
 > LOG FAST
 > Big numbers you can read between sets. Your last results fill in on their own, and the rest timer starts when you finish a set.
 >
@@ -60,8 +63,12 @@ Test these before you submit, because they cannot be checked in a simulator:
 > FOLLOW A PLAN
 > - An adaptive plan built for your goal, days and equipment. It suggests your next weight from what you logged.
 > - Ready-made programs, including Push Pull Legs and a no-equipment plan.
-> - Your own plan, with your own exercises, supersets and exercises that take turns. GymAI suggests ways to improve it, and a code lets you share it.
+> - Your own plan, with your own exercises, supersets and exercises that take turns. GymAI suggests a better order, and a code lets you share it.
+> - Switch any time. A plan you have started keeps its place, so you can come back to it.
 > - A coach you can ask for a plan in your own words. It runs on your iPhone and needs a device with Apple Intelligence turned on.
+>
+> SET UP YOUR GYM
+> Choose the machines your gym has and put its areas in order. Plans use what is there, and tips help you walk less. Add a screenshot of your entry code to keep it one tap away.
 >
 > SEE PROGRESS
 > Strength trends, weekly weight lifted, sets per muscle and personal records.
@@ -75,6 +82,8 @@ Test these before you submit, because they cannot be checked in a simulator:
 > GymAI offers general fitness information, not medical advice. Talk to a doctor before starting a new exercise program.
 
 **Screenshots:** upload the files in `docs/app-store` to the 6.9 inch iPhone slot. They show sample data.
+
+The upload fills in empty fields. It also updates the description when the one in App Store Connect came from an earlier version of this page. A description you wrote yourself is never replaced.
 
 ## 5. Answer the questions
 

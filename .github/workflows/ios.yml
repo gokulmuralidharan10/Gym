@@ -29,11 +29,13 @@ jobs:
             tests: >-
               -only-testing:GymUITests/GymUITests/testPlanTipsAndSupersets -only-testing:GymUITests/GymUITests/testTakingTurns
               -only-testing:GymUITests/GymUITests/testCreatingAPlanWithMyOwnExercise -only-testing:GymUITests/GymUITests/testMyGym
+              -only-testing:GymUITests/GymUITests/testChangingAppearance -only-testing:GymUITests/GymUITests/testHowToDoIt
           - part: rest
             tests: >-
               -skip-testing:GymUITests/StoreScreenshots
               -skip-testing:GymUITests/GymUITests/testPlanTipsAndSupersets -skip-testing:GymUITests/GymUITests/testTakingTurns
               -skip-testing:GymUITests/GymUITests/testCreatingAPlanWithMyOwnExercise -skip-testing:GymUITests/GymUITests/testMyGym
+              -skip-testing:GymUITests/GymUITests/testChangingAppearance -skip-testing:GymUITests/GymUITests/testHowToDoIt
     steps:
       - uses: actions/checkout@v4
       - name: Build

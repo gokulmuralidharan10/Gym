@@ -6,13 +6,15 @@
   app_store.py listing    Fill in empty listing fields and upload screenshots
 
 Needs ASC_KEY_ID, ASC_ISSUER_ID and ASC_KEY in the environment. Never submits for review, and never
-replaces text or screenshots that are already there.
+replaces text or screenshots that are already there. The one exception is the description, which is updated
+when the live one is word for word an earlier version from docs/app-store.md.
 """
 import hashlib
 import json
 import os
 import pathlib
 import re
+import subprocess
 import sys
 import time
 import urllib.error
@@ -85,9 +87,9 @@ def app():
     return apps[0]
 
 
-def listing_text():
+def listing_text(text=None):
     """Reads the listing from docs/app-store.md, so there is one copy of the words."""
-    text = (DOCS / "app-store.md").read_text()
+    text = text or (DOCS / "app-store.md").read_text()
     def row(name): return re.search(rf"^\| {re.escape(name)} \| `?(.*?)`? \|$", text, re.M)[1]
     def quote(name):
         block = re.search(rf"^\*\*{re.escape(name)}\*\*\n\n((?:>.*\n?)+)", text, re.M)[1]
@@ -104,6 +106,21 @@ def fill(kind, record, wanted):
     print(f"{kind}: filled {', '.join(empty) or 'nothing, already complete'}")
 
 
+def update_description(record, wanted):
+    """Replaces our own earlier description. Text that someone wrote in App Store Connect stays."""
+    def plain(text): return " ".join((text or "").split())
+    live = plain(record["attributes"].get("description"))
+    if not live or live == plain(wanted): return print("description: up to date")
+    git = ["git", "-C", str(DOCS.parent)]
+    commits = subprocess.run([*git, "log", "--format=%H", "--", "docs/app-store.md"], capture_output=True, text=True, check=True).stdout.split()
+    for commit in commits:
+        old = subprocess.run([*git, "show", f"{commit}:docs/app-store.md"], capture_output=True, text=True, check=True).stdout
+        if plain(listing_text(old)["description"]) == live:
+            call("PATCH", f"/v1/appStoreVersionLocalizations/{record['id']}", item("appStoreVersionLocalizations", {"description": wanted}, id=record["id"]))
+            return print("description: updated")
+    print("::warning::The description in App Store Connect was edited by hand, so it was left alone. The new one is in docs/app-store.md.")
+
+
 def listing():
     text, this = listing_text(), app()["id"]
     editable = {"PREPARE_FOR_SUBMISSION", "DEVELOPER_REJECTED", "REJECTED", "METADATA_REJECTED", "INVALID_BINARY"}
@@ -114,6 +131,7 @@ def listing():
 
     for words in call("GET", f"/v1/appStoreVersions/{version['id']}/appStoreVersionLocalizations")["data"]:
         fill("appStoreVersionLocalizations", words, {k: text[k] for k in ("description", "keywords", "promotionalText", "supportUrl")})
+        update_description(words, text["description"])
         screenshots(words["id"])
 
     for info in call("GET", f"/v1/apps/{this}/appInfos")["data"]:

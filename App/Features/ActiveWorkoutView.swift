@@ -172,16 +172,29 @@ private struct ExercisePage: View {
                     if let partners { Label("Superset with \(partners)", systemImage: "link").font(.subheadline.weight(.semibold)).foregroundStyle(Palette.accent) }
                 }
                 if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
-                Menu {
-                    Button("How to Do It", systemImage: "info.circle") { showsDetail = true }
-                    Button("Swap Exercise", systemImage: "arrow.triangle.2.circlepath") { showsSwap = true }
-                    Button("Remove Exercise", systemImage: "trash", role: .destructive) {
-                        model.data.active?.exercises.removeAll { $0.id == entry.id }
+                let controls = typeSize.isAccessibilitySize ? AnyLayout(HStackLayout(spacing: 12)) : AnyLayout(VStackLayout(spacing: 10))
+                controls {
+                    if let drawing = exercise.drawing {
+                        Button { showsDetail = true } label: {
+                            ExerciseStill(drawing: drawing, moment: drawing.poster).padding(6)
+                                .frame(width: 64, height: 64)
+                                .background(Palette.raised, in: .rect(cornerRadius: 18, style: .continuous))
+                                .contentShape(.rect)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("How to do \(exercise.name)")
                     }
-                } label: {
-                    Label("Exercise Options", systemImage: "ellipsis").labelStyle(.iconOnly).font(.body.bold())
+                    Menu {
+                        Button("How to Do It", systemImage: "info.circle") { showsDetail = true }
+                        Button("Swap Exercise", systemImage: "arrow.triangle.2.circlepath") { showsSwap = true }
+                        Button("Remove Exercise", systemImage: "trash", role: .destructive) {
+                            model.data.active?.exercises.removeAll { $0.id == entry.id }
+                        }
+                    } label: {
+                        Label("Exercise Options", systemImage: "ellipsis").labelStyle(.iconOnly).font(.body.bold())
+                    }
+                    .buttonStyle(CircleButtonStyle())
                 }
-                .buttonStyle(CircleButtonStyle())
             }
         }
         .padding(.top, 4)

@@ -11,7 +11,7 @@ struct GymApp: App {
             RootView()
                 .environment(model)
                 .tint(Palette.accent)
-                .preferredColorScheme(model.data.settings.appearance.scheme)
+                .background(WindowAppearance(appearance: model.data.settings.appearance))
                 .task { model.launch() }
         }
         .onChange(of: phase) { _, phase in
@@ -20,9 +20,26 @@ struct GymApp: App {
     }
 }
 
-extension Appearance {
-    var scheme: ColorScheme? {
-        switch self { case .system: nil; case .light: .light; case .dark: .dark }
+/// Sets light or dark on the whole window, so sheets that are already open change along with the screen behind them.
+private struct WindowAppearance: UIViewRepresentable {
+    let appearance: Appearance
+
+    final class Probe: UIView {
+        var style = UIUserInterfaceStyle.unspecified { didSet { window?.overrideUserInterfaceStyle = style } }
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            window?.overrideUserInterfaceStyle = style
+        }
+    }
+
+    func makeUIView(context: Context) -> Probe {
+        let probe = Probe()
+        probe.isUserInteractionEnabled = false
+        return probe
+    }
+
+    func updateUIView(_ probe: Probe, context: Context) {
+        probe.style = switch appearance { case .system: .unspecified; case .light: .light; case .dark: .dark }
     }
 }
 

@@ -204,6 +204,9 @@ final class GymUITests: XCTestCase {
         app.navigationBars.buttons.firstMatch.tap()
         XCTAssert(app.staticTexts["Push Pull Legs"].waitForExistence(timeout: 5))
         app.swipeUp()
+        // The plan being followed before keeps its place.
+        XCTAssert(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Saved at week 6 of 8'")).firstMatch.waitForExistence(timeout: 5))
+        snap("45-saved")
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Coach'")).firstMatch.tap()
         XCTAssert(app.navigationBars["Coach"].waitForExistence(timeout: 5))
         snap("18-coach")
@@ -341,6 +344,80 @@ final class GymUITests: XCTestCase {
         try audit("light progress")
     }
 
+    /// Settings itself must change, not only the screen behind it.
+    func testChangingAppearance() throws {
+        launch("-demo")
+        XCTAssert(app.buttons["Start Workout"].waitForExistence(timeout: 20))
+        app.buttons["Settings"].tap()
+        XCTAssert(app.navigationBars["Settings"].waitForExistence(timeout: 5))
+        let picker = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Appearance'")).firstMatch
+        for _ in 0..<5 where !picker.isHittable { app.swipeUp() }
+        func choose(_ name: String) -> Double {
+            picker.tap()
+            let option = app.buttons[name].firstMatch
+            XCTAssert(option.waitForExistence(timeout: 5))
+            option.tap()
+            sleep(2)
+            return brightness()
+        }
+        XCTAssertLessThan(brightness(), 0.35)
+        XCTAssertGreaterThan(choose("Light"), 0.65)
+        snap("46-settings-light")
+        XCTAssertLessThan(choose("Dark"), 0.35)
+        // The simulator itself is in light mode.
+        XCTAssertGreaterThan(choose("Match iPhone"), 0.65)
+        app.buttons["Done"].tap()
+        XCTAssertGreaterThan(brightness(), 0.65)
+    }
+
+    /// How bright the middle of the screen is, from 0 to 1.
+    private func brightness() -> Double {
+        guard let image = XCUIScreen.main.screenshot().image.cgImage,
+              let middle = image.cropping(to: CGRect(x: 0, y: image.height / 4, width: image.width, height: image.height / 2)) else { return -1 }
+        var pixel: [UInt8] = [0, 0, 0, 0]
+        let context = CGContext(data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(),
+                                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        context?.interpolationQuality = .high
+        context?.draw(middle, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+        return Double(Int(pixel[0]) + Int(pixel[1]) + Int(pixel[2])) / 765
+    }
+
+    /// Every built-in exercise shows how to do it, from a workout, the exercise list and a core routine.
+    func testHowToDoIt() throws {
+        launch("-demo")
+        XCTAssert(app.buttons["Start Workout"].waitForExistence(timeout: 20))
+        app.buttons["Start Workout"].tap()
+        XCTAssert(app.buttons["Log Set 1"].waitForExistence(timeout: 5))
+        snap("47-workout-drawing")
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'How to do '")).firstMatch.tap()
+        XCTAssert(app.buttons["Show Start and Finish"].waitForExistence(timeout: 5))
+        snap("48-how-to")
+        app.buttons["Show Start and Finish"].tap()
+        XCTAssert(app.buttons["Play"].waitForExistence(timeout: 5))
+        snap("49-start-finish")
+        try audit("how to")
+        app.buttons["Done"].firstMatch.tap()
+        app.buttons["Workout Options"].tap()
+        app.buttons["Add Exercise"].tap()
+        XCTAssert(app.buttons["Create Your Own"].waitForExistence(timeout: 5))
+        app.swipeUp()
+        snap("50-list")
+        try audit("list")
+        let info = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'How to do '")).allElementsBoundByIndex.first { $0.isHittable && $0.frame.minY > 200 }
+        try XCTUnwrap(info).tap()
+        XCTAssert(app.buttons["Show Start and Finish"].waitForExistence(timeout: 5), "The info button shows the drawing instead of picking the exercise")
+        app.buttons["Done"].firstMatch.tap()
+        app.buttons["Cancel"].tap()
+        app.buttons["Hide Workout"].tap()
+        app.tabBars.buttons["Core"].tap()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Quick Core'")).firstMatch.tap()
+        XCTAssert(app.buttons["Start Quick Core"].waitForExistence(timeout: 5))
+        snap("51-core-moves")
+        app.buttons.matching(NSPredicate(format: "label CONTAINS 'seconds work'")).firstMatch.tap()
+        XCTAssert(app.navigationBars.buttons["Done"].waitForExistence(timeout: 5))
+        snap("52-core-how-to")
+    }
+
     /// A rest timer carries on in the Dynamic Island after leaving the app.
     func testDynamicIsland() throws {
         launch("-demo")
@@ -365,6 +442,11 @@ final class GymUITests: XCTestCase {
         app.buttons["Start Workout"].tap()
         XCTAssert(app.buttons["Log Set 1"].waitForExistence(timeout: 5))
         snap("20-large-workout")
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'How to do '")).firstMatch.tap()
+        XCTAssert(app.buttons["Show Start and Finish"].waitForExistence(timeout: 5))
+        app.buttons["Show Start and Finish"].tap()
+        snap("53-large-how-to")
+        app.buttons["Done"].firstMatch.tap()
         app.buttons["Hide Workout"].tap()
         app.tabBars.buttons["Core"].tap()
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Quick Core'")).firstMatch.tap()
