@@ -111,6 +111,19 @@ final class GymUITests: XCTestCase {
         XCTAssert(app.buttons["Start Workout"].waitForExistence(timeout: 5))
     }
 
+    /// Waits until an element stops moving, and says how far it moved.
+    private func settle(_ element: XCUIElement) {
+        let first = element.frame
+        var last = first
+        for _ in 0..<20 {
+            usleep(300_000)
+            let now = element.frame
+            if now == last { break }
+            last = now
+        }
+        print("AUDIT-INFO moved from \(first) to \(last)")
+    }
+
     func testCoreTimer() throws {
         launch("-demo")
         XCTAssert(app.buttons["Start Workout"].waitForExistence(timeout: 20))
@@ -121,7 +134,16 @@ final class GymUITests: XCTestCase {
         try audit("routine")
         app.buttons["Start Ab Burner"].tap()
         XCTAssert(app.buttons["Skip this part"].waitForExistence(timeout: 5))
-        // Paused first, so the steps below do not race the clock.
+        // The screen slides in, and a tap aimed at a moving button lands where it used to be.
+        settle(app.buttons["Pause"])
+        // Every single tap has to register, not only the first.
+        for round in 1...5 {
+            app.buttons["Pause"].tap()
+            XCTAssert(app.buttons["Resume"].waitForExistence(timeout: 5), "Pause \(round) did not register")
+            app.buttons["Resume"].tap()
+            XCTAssert(app.buttons["Pause"].waitForExistence(timeout: 5), "Resume \(round) did not register")
+        }
+        // Paused, so the steps below do not race the clock.
         app.buttons["Pause"].tap()
         XCTAssert(app.buttons["Resume"].waitForExistence(timeout: 5))
         // The clock may have reached any part by now, so step on to the next work part.
