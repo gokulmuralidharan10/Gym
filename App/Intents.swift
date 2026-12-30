@@ -1,7 +1,7 @@
 import AppIntents
 import GymCore
 
-/// "Start my workout in Gym" from Siri, Spotlight, Shortcuts or the Action button.
+/// "Start my workout in GymAI" from Siri, Spotlight, Shortcuts or the Action button.
 struct StartWorkoutIntent: AppIntent {
     static let title: LocalizedStringResource = "Start Workout"
     static let description = IntentDescription("Opens the next workout in your plan, or the one in progress.")

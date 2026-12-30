@@ -39,7 +39,7 @@ struct SettingsView: View {
                         Picker("Appearance", selection: $model.data.settings.appearance) { ForEach(Appearance.allCases) { Text($0.name).tag($0) } }
                         Button("Text Size, Contrast and Motion") { if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) } }
                     } header: { header("Display") } footer: {
-                        Text("Gym follows your iPhone settings for Larger Text, Bold Text, Increase Contrast, Reduce Motion and Reduce Transparency. You can set them for this app only in Settings, Accessibility, Per-App Settings.")
+                        Text("GymAI follows your iPhone settings for Larger Text, Bold Text, Increase Contrast, Reduce Motion and Reduce Transparency. You can set them for this app only in Settings, Accessibility, Per-App Settings.")
                             .foregroundStyle(Palette.secondary)
                     }
                     if Health.isAvailable {
@@ -50,9 +50,9 @@ struct SettingsView: View {
                         }
                     }
                     Section {
-                        ShareLink("Export My Data", item: Export(data: model.data), preview: SharePreview("Gym data"))
+                        ShareLink("Export My Data", item: Export(data: model.data), preview: SharePreview("GymAI data"))
                     } footer: {
-                        Text("Your workouts stay on your iPhone and Apple Watch. There is no account and no tracking.").foregroundStyle(Palette.secondary)
+                        Text("Your workouts stay on your iPhone. There is no account and no tracking.").foregroundStyle(Palette.secondary)
                     }
                 }
                 .listRowBackground(Palette.surface)
@@ -61,7 +61,7 @@ struct SettingsView: View {
             .navigationTitle("Settings").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done", action: close) } }
             .alert("Health access is off", isPresented: $healthDenied) { Button("OK", role: .cancel) {} } message: {
-                Text("To turn it on, open the Health app, tap your picture, then Apps, then Gym.")
+                Text("To turn it on, open the Health app, tap your picture, then Apps, then GymAI.")
             }
             .confirmationDialog("Rebuild your plan?", isPresented: $offersRebuild, titleVisibility: .visible) {
                 Button("Rebuild Plan") { model.follow(PlanBuilder.build(for: model.data.profile)); dismiss() }

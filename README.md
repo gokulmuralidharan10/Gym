@@ -1,6 +1,6 @@
-# Gym
+# GymAI
 
-A workout app for iPhone and Apple Watch: log sets, run timed core sessions and follow a plan that adjusts to your results.
+A workout app for iPhone: log sets, run timed core sessions and follow a plan that adjusts to your results.
 
 ![Today, logging a set, the core timer and progress](docs/screens.jpg)
 
@@ -9,8 +9,8 @@ A workout app for iPhone and Apple Watch: log sets, run timed core sessions and 
 You need a Mac with Xcode 26.1 or later, and an iPhone on iOS 26.1 or later.
 
 1. Open `Gym.xcodeproj`.
-2. Select the **Gym** project, then **Signing & Capabilities**. Choose your team for the Gym, GymWidgets and GymWatch targets.
-3. If Xcode says the bundle identifier is taken, replace `com.gokulmuralidharan.gym` with your own in all three targets. Keep the `.widgets` and `.watch` endings, and update **WKCompanionAppBundleIdentifier** in GymWatch to match the main app.
+2. Select the **Gym** project, then **Signing & Capabilities**. Choose your team for the Gym and GymWidgets targets.
+3. If Xcode says the bundle identifier is taken, replace `com.gokulmuralidharan.gym` with your own in both targets. Keep the `.widgets` ending.
 4. Pick your iPhone or a simulator and press Run.
 
 To see the app with sample data, add `-demo` under **Product > Scheme > Edit Scheme > Run > Arguments**. Demo data is never saved over your own.
@@ -22,8 +22,7 @@ To see the app with sample data, add `-demo` under **Product > Scheme > Edit Sch
 - **Three kinds of plan.** An adaptive plan, five fixed programs, and a coach that uses Apple's on-device model.
 - **Progress.** Strength trends, weekly volume, sets per muscle and personal records.
 - **Lock Screen and Dynamic Island** timers, with buttons to skip, extend or pause.
-- **Apple Watch.** Log sets with the Digital Crown, run core routines and see your heart rate.
-- **Siri and Shortcuts.** "Start my workout in Gym" and "Start abs in Gym".
+- **Siri and Shortcuts.** "Start my workout in GymAI" and "Start abs in GymAI".
 
 ## How the adaptive plan decides
 
@@ -42,10 +41,12 @@ Fixed programs keep their written sets and reps, and your last weight.
 | Folder | Contents |
 | --- | --- |
 | `GymCore` | Exercises, plans, progression, timer, stats and storage, with unit tests. No UI. |
-| `App` | The iPhone and iPad app |
+| `App` | The iPhone app |
 | `Shared` | Colours and the Lock Screen timer, used by the app and the widget extension |
 | `Widgets` | The Lock Screen and Dynamic Island views |
-| `Watch` | The Apple Watch app |
+| `Watch` | An Apple Watch app saved for version 2. It has its own scheme and is not part of the iPhone build. |
 | `UITests` | Main flows, plus Apple's accessibility audit on each screen |
 
 Run the engine tests with `swift test --package-path GymCore`. Every push also builds the app and runs the UI tests on GitHub Actions.
+
+To publish it, follow [docs/app-store.md](docs/app-store.md).

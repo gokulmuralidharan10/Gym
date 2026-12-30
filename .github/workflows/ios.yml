@@ -3,6 +3,7 @@ on:
   push:
     branches: [main, "claude/**"]
   pull_request:
+  workflow_dispatch:
 concurrency:
   group: ios-${{ github.ref }}
   cancel-in-progress: true
@@ -32,7 +33,7 @@ jobs:
         run: |
           set -o pipefail
           xcodebuild test-without-building -project Gym.xcodeproj -scheme Gym -destination 'platform=iOS Simulator,name=iPhone 17 Pro' \
-            -derivedDataPath build -resultBundlePath result.xcresult 2>&1 | grep -E "AUDIT|error:|Test Case|Executed|TEST"
+            -derivedDataPath build -skip-testing:GymUITests/StoreScreenshots -resultBundlePath result.xcresult 2>&1 | grep -E "AUDIT|error:|Test Case|Executed|TEST"
       - name: Screenshots
         if: always()
         run: |
@@ -47,7 +48,48 @@ jobs:
           PY
           scripts/print-shots.sh shots
 
+  store:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Archive the App Store build
+        run: |
+          status=0
+          xcodebuild archive -project Gym.xcodeproj -scheme Gym -configuration Release -destination 'generic/platform=iOS' \
+            -archivePath Gym.xcarchive CODE_SIGNING_ALLOWED=NO -quiet > build.log 2>&1 || status=$?
+          grep -E "error:|warning:|FAILED" build.log | sort -u || true
+          test "$status" -eq 0
+          app=Gym.xcarchive/Products/Applications/Gym.app
+          find "$app" -maxdepth 3 | sed 's/^/ARCHIVE /'
+          test -f "$app/PrivacyInfo.xcprivacy" && test ! -e "$app/Watch" && test -d "$app/PlugIns/GymWidgets.appex"
+          plutil -p "$app/Info.plist" | sed 's/^/PLIST /'
+          if strings "$app/Gym" | grep -qx -- "-demo"; then echo "error: demo data is in the App Store build"; exit 1; fi
+      - name: App Store screenshots
+        if: always()
+        run: |
+          device=$(xcrun simctl list devices available | grep "iPhone 17 Pro Max" | tail -1 | grep -oE "[0-9A-F-]{36}")
+          xcrun simctl boot "$device"; xcrun simctl bootstatus "$device" > /dev/null
+          xcrun simctl status_bar "$device" override --time 9:41 --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4
+          status=0
+          xcodebuild test -project Gym.xcodeproj -scheme Gym -destination "id=$device" -derivedDataPath build \
+            -only-testing:GymUITests/StoreScreenshots -resultBundlePath result.xcresult > test.log 2>&1 || status=$?
+          grep -E "error:|Test Case|TEST" test.log || true
+          xcrun xcresulttool export attachments --path result.xcresult --output-path raw
+          mkdir -p shots
+          python3 - <<'PY'
+          import json, re, shutil
+          for test in json.load(open("raw/manifest.json")):
+              for a in test["attachments"]:
+                  m = re.match(r"(\d\d-[a-z-]+)", a.get("suggestedHumanReadableName", ""))
+                  if m: shutil.copy(f"raw/{a['exportedFileName']}", f"shots/{m[1]}.png")
+          PY
+          scripts/print-shots.sh shots 2868 88
+          exit $status
+
+  # Saved for version 2, so only checked when started by hand.
   watch:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: macos-26
     timeout-minutes: 30
     steps:

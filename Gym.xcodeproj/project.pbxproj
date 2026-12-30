@@ -118,23 +118,6 @@
 			name = "Embed Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		C0005767BBF4323B3D150E83 /* Embed Watch-file */ = {
-			isa = PBXBuildFile;
-			fileRef = 318FFDE7C5546485EDDE0800;
-			platformFilter = ios;
-			settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); };
-		};
-		5A9C8D1373CF8E731CE52628 /* Embed Watch */ = {
-			isa = PBXCopyFilesBuildPhase;
-			buildActionMask = 2147483647;
-			dstPath = "$(CONTENTS_FOLDER_PATH)/Watch";
-			dstSubfolderSpec = 16;
-			files = (
-				C0005767BBF4323B3D150E83 /* Embed Watch-file */,
-			);
-			name = "Embed Watch";
-			runOnlyForDeploymentPostprocessing = 0;
-		};
 		CE8CD7972283D193F2CCC7FD /* Gym-GymWidgets-proxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 9E727FDD3AEC8274F4668544;
@@ -147,19 +130,6 @@
 			target = B4B85258D3958E42D605FF81;
 			targetProxy = CE8CD7972283D193F2CCC7FD;
 		};
-		CFCC610924DDB3A7D4B4A996 /* Gym-GymWatch-proxy */ = {
-			isa = PBXContainerItemProxy;
-			containerPortal = 9E727FDD3AEC8274F4668544;
-			proxyType = 1;
-			remoteGlobalIDString = D7054F3ED436E27D916A5D8B;
-			remoteInfo = GymWatch;
-		};
-		C2037E2CE1F5C1AAA0D25481 /* Gym-GymWatch-dep */ = {
-			isa = PBXTargetDependency;
-			platformFilter = ios;
-			target = D7054F3ED436E27D916A5D8B;
-			targetProxy = CFCC610924DDB3A7D4B4A996;
-		};
 		3372BCEE073FAFE696D6138D /* Gym */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 3156E33600FF1C73CB8E8DA2;
@@ -168,13 +138,11 @@
 				8A2C97C65F8E8E4FC5FEDCB3 /* Gym-frameworks */,
 				F0653E5A94252CF2C7DDB867 /* Gym-resources */,
 				9079AD545E20B53B29B8FF29 /* Embed Extensions */,
-				5A9C8D1373CF8E731CE52628 /* Embed Watch */,
 			);
 			buildRules = (
 			);
 			dependencies = (
 				B0D149B0CD10F68C03DD0F5D /* Gym-GymWidgets-dep */,
-				C2037E2CE1F5C1AAA0D25481 /* Gym-GymWatch-dep */,
 			);
 			fileSystemSynchronizedGroups = (
 				AC863F346E618F9A959B5C95 /* App */,
@@ -199,15 +167,14 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Config/App-Info.plist";
-				INFOPLIST_KEY_CFBundleDisplayName = Gym;
+				INFOPLIST_KEY_CFBundleDisplayName = GymAI;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.healthcare-fitness";
-				INFOPLIST_KEY_NSHealthShareUsageDescription = "Gym checks whether it may save workouts to Apple Health.";
-				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "Gym saves your finished workouts to Apple Health so they count toward your activity.";
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "GymAI checks whether it may save workouts to Apple Health.";
+				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "GymAI saves your finished workouts to Apple Health so they count toward your activity.";
 				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
-				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				IPHONEOS_DEPLOYMENT_TARGET = 26.1;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
@@ -218,7 +185,7 @@
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
 				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = "1,2";
+				TARGETED_DEVICE_FAMILY = 1;
 			};
 			name = Debug;
 		};
@@ -233,15 +200,14 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Config/App-Info.plist";
-				INFOPLIST_KEY_CFBundleDisplayName = Gym;
+				INFOPLIST_KEY_CFBundleDisplayName = GymAI;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.healthcare-fitness";
-				INFOPLIST_KEY_NSHealthShareUsageDescription = "Gym checks whether it may save workouts to Apple Health.";
-				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "Gym saves your finished workouts to Apple Health so they count toward your activity.";
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "GymAI checks whether it may save workouts to Apple Health.";
+				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "GymAI saves your finished workouts to Apple Health so they count toward your activity.";
 				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
-				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				IPHONEOS_DEPLOYMENT_TARGET = 26.1;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
@@ -252,7 +218,7 @@
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
 				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = "1,2";
+				TARGETED_DEVICE_FAMILY = 1;
 			};
 			name = Release;
 		};
@@ -325,7 +291,7 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Config/Widgets-Info.plist";
-				INFOPLIST_KEY_CFBundleDisplayName = Gym;
+				INFOPLIST_KEY_CFBundleDisplayName = GymAI;
 				IPHONEOS_DEPLOYMENT_TARGET = 26.1;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
 				MARKETING_VERSION = 1.0;
@@ -335,7 +301,7 @@
 				SKIP_INSTALL = YES;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = "1,2";
+				TARGETED_DEVICE_FAMILY = 1;
 			};
 			name = Debug;
 		};
@@ -348,7 +314,7 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Config/Widgets-Info.plist";
-				INFOPLIST_KEY_CFBundleDisplayName = Gym;
+				INFOPLIST_KEY_CFBundleDisplayName = GymAI;
 				IPHONEOS_DEPLOYMENT_TARGET = 26.1;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
 				MARKETING_VERSION = 1.0;
@@ -358,7 +324,7 @@
 				SKIP_INSTALL = YES;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = "1,2";
+				TARGETED_DEVICE_FAMILY = 1;
 			};
 			name = Release;
 		};
@@ -442,9 +408,9 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Config/Watch-Info.plist";
-				INFOPLIST_KEY_CFBundleDisplayName = Gym;
-				INFOPLIST_KEY_NSHealthShareUsageDescription = "Gym shows your heart rate during a workout.";
-				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "Gym saves your finished workouts to Apple Health so they count toward your activity.";
+				INFOPLIST_KEY_CFBundleDisplayName = GymAI;
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "GymAI shows your heart rate during a workout.";
+				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "GymAI saves your finished workouts to Apple Health so they count toward your activity.";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
 				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = com.gokulmuralidharan.gym;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
@@ -471,9 +437,9 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Config/Watch-Info.plist";
-				INFOPLIST_KEY_CFBundleDisplayName = Gym;
-				INFOPLIST_KEY_NSHealthShareUsageDescription = "Gym shows your heart rate during a workout.";
-				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "Gym saves your finished workouts to Apple Health so they count toward your activity.";
+				INFOPLIST_KEY_CFBundleDisplayName = GymAI;
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "GymAI shows your heart rate during a workout.";
+				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "GymAI saves your finished workouts to Apple Health so they count toward your activity.";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
 				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = com.gokulmuralidharan.gym;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
@@ -576,7 +542,7 @@
 				SDKROOT = iphoneos;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = "1,2";
+				TARGETED_DEVICE_FAMILY = 1;
 				TEST_TARGET_NAME = Gym;
 			};
 			name = Debug;
@@ -595,7 +561,7 @@
 				SDKROOT = iphoneos;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = "1,2";
+				TARGETED_DEVICE_FAMILY = 1;
 				TEST_TARGET_NAME = Gym;
 			};
 			name = Release;

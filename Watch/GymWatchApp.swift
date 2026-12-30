@@ -32,7 +32,7 @@ struct HomeView: View {
                     Button { model.start(next) } label: { StartLabel(title: next.title, detail: "\(next.exercises.count) exercises", symbol: "play.fill") }
                         .listItemTint(.lime)
                 } else {
-                    Text("Open Gym on your iPhone to choose a plan.").font(.footnote).foregroundStyle(.secondary)
+                    Text("Open GymAI on your iPhone to choose a plan.").font(.footnote).foregroundStyle(.secondary)
                 }
                 Section("Core") {
                     ForEach(model.context.routines) { routine in
@@ -46,7 +46,7 @@ struct HomeView: View {
                     }
                 }
             }
-            .navigationTitle("Gym")
+            .navigationTitle("GymAI")
         }
         .fullScreenCover(isPresented: $model.showsWorkout) { WatchWorkoutView() }
         .fullScreenCover(isPresented: Binding(get: { model.timer != nil }, set: { if !$0 { model.endCore(save: false) } })) { WatchCoreView() }
