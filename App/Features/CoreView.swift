@@ -188,31 +188,24 @@ struct RoutineEditor: View {
 struct CoreTimerView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.dynamicTypeSize) private var size
     let session: CoreSession
     @State private var confirmsEnd = false
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: reduceMotion ? 0.25 : 0.1, paused: !session.isRunning || session.isFinished)) { context in
-            // Read the clock directly, so a pause or skip shows at once.
-            let position = session.timer.position(at: max(context.date, .now))
-            Group {
-                if let position { running(position) } else { finished }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Palette.background.ignoresSafeArea())
+        Group {
+            if session.isFinished { finished } else { running }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Palette.background.ignoresSafeArea())
     }
 
     private func color(_ kind: IntervalTimer.Segment.Kind) -> Color {
         switch kind { case .ready: Palette.ready; case .work: Palette.accent; case .rest: Palette.rest }
     }
 
-    private func running(_ position: IntervalTimer.Position) -> some View {
-        let segment = position.segment
-        let title = switch segment.kind { case .ready: "Get ready"; case .work: "Work"; case .rest: "Rest" }
-        let symbol = switch segment.kind { case .ready: "figure.stand"; case .work: "flame.fill"; case .rest: "pause.circle.fill" }
-        return VStack(spacing: 16) {
+    /// Only the clock redraws as time passes. The buttons stay outside it, so a redraw can never interrupt a tap.
+    private var running: some View {
+        VStack(spacing: 16) {
             HStack {
                 Text(session.routine.name).font(.headline).foregroundStyle(Palette.ink).accessibilityAddTraits(.isHeader)
                 Spacer()
@@ -224,16 +217,31 @@ struct CoreTimerView: View {
                         Button("Keep Going", role: .cancel) { session.resume() }
                     } message: { Text("Moves you finished can be saved to your history.") }
             }
-            ViewThatFits(in: .vertical) {
-                face(position, title, symbol)
-                ScrollView { face(position, title, symbol, compact: true) }
-            }
-            .frame(maxHeight: .infinity)
-            SegmentBar(session: session, position: position, color: color)
+            clock
             controls
         }
         .padding(20)
         .readableWidth()
+    }
+
+    private var clock: some View {
+        TimelineView(.periodic(from: .now, by: reduceMotion ? 0.25 : 0.1)) { context in
+            VStack(spacing: 16) {
+                // Read the clock directly, so a pause or skip shows at once.
+                if let position = session.timer.position(at: max(context.date, .now)) {
+                    let kind = position.segment.kind
+                    let title = switch kind { case .ready: "Get ready"; case .work: "Work"; case .rest: "Rest" }
+                    let symbol = switch kind { case .ready: "figure.stand"; case .work: "flame.fill"; case .rest: "pause.circle.fill" }
+                    ViewThatFits(in: .vertical) {
+                        face(position, title, symbol)
+                        ScrollView { face(position, title, symbol, compact: true) }
+                    }
+                    .frame(maxHeight: .infinity)
+                    SegmentBar(session: session, position: position, color: color)
+                }
+            }
+            .frame(maxHeight: .infinity)
+        }
     }
 
     private func face(_ position: IntervalTimer.Position, _ title: String, _ symbol: String, compact: Bool = false) -> some View {
@@ -251,7 +259,6 @@ struct CoreTimerView: View {
                         .rotationEffect(.degrees(-90))
                     Text(position.segment.seconds >= 60 ? Clock.text(position.display) : "\(position.display)")
                         .bigNumber(110, limit: 130).foregroundStyle(Palette.ink).padding(36)
-                        .contentTransition(reduceMotion ? .identity : .numericText(countsDown: true))
                 }
                 .frame(minWidth: 220, maxWidth: 320, minHeight: 220, maxHeight: 320)
                 .aspectRatio(1, contentMode: .fit)
