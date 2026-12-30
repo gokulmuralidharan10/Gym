@@ -4,6 +4,7 @@ import GymCore
 struct TodayView: View {
     @Environment(AppModel.self) private var model
     @State private var showsSettings = false
+    @State private var showsPass = false
 
     var body: some View {
         NavigationStack {
@@ -32,10 +33,14 @@ struct TodayView: View {
             .page()
             .navigationTitle("Today")
             .toolbar {
-                Button("Settings", systemImage: "gearshape") { showsSettings = true }
+                if model.data.gym?.pass != nil {
+                    ToolbarItem(placement: .topBarTrailing) { Button("Gym Pass", systemImage: "qrcode") { showsPass = true } }
+                }
+                ToolbarItem(placement: .topBarTrailing) { Button("Settings", systemImage: "gearshape") { showsSettings = true } }
             }
             .navigationDestination(for: Workout.self) { WorkoutDetailView(workout: $0) }
             .sheet(isPresented: $showsSettings) { SettingsView() }
+            .fullScreenCover(isPresented: $showsPass) { GymPassView() }
         }
     }
 
@@ -46,8 +51,8 @@ struct TodayView: View {
             HeroCard(eyebrow: "In progress", title: active.title, detail: "\(active.doneSets) of \(active.totalSets) sets done",
                      muscles: [], button: "Resume Workout") { model.showsWorkout = true }
         } else if let plan = model.data.plan, let day = plan.nextDay, !plan.isFinished {
-            HeroCard(eyebrow: plan.isRecoveryWeek ? "Week \(plan.currentWeek), recovery" : "Week \(plan.currentWeek) of \(plan.weeks)", title: day.name,
-                     detail: "\(day.exercises.count) exercises, about \(day.estimatedMinutes) min",
+            HeroCard(eyebrow: plan.isRecoveryWeek ? "Week \(plan.currentWeek), recovery" : plan.weekText, title: day.name,
+                     detail: day.summary,
                      muscles: day.muscles, button: "Start Workout") { model.start(model.preview(day, of: plan)) }
         } else {
             HeroCard(eyebrow: model.data.plan == nil ? "No plan yet" : "Plan complete",

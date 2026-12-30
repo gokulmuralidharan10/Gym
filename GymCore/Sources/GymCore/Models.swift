@@ -71,6 +71,8 @@ public struct Profile: Codable, Hashable, Sendable {
     public var daysPerWeek: Int
     public var equipment: Set<Equipment>
     public var unit: WeightUnit
+    /// Exercises the person's gym cannot do, even though it has that kind of equipment.
+    public var unavailable: Set<String>?
 
     public init(goal: Goal = .muscle, experience: Experience = .beginner, daysPerWeek: Int = 3,
                 equipment: Set<Equipment> = Set(Equipment.allCases), unit: WeightUnit = .kg) {
@@ -167,13 +169,29 @@ public struct PlannedExercise: Codable, Hashable, Identifiable, Sendable {
     public var low: Int
     public var high: Int
     public var rest: Int
+    /// Neighbours in a day that share this value are done back to back, resting only after the last one.
+    public var superset: UUID?
+    /// Exercises that take turns with this one, so each workout uses whichever was done longest ago.
+    public var alternates: [String]?
 
-    public init(id: UUID = UUID(), exerciseID: String, sets: Int, low: Int, high: Int, rest: Int) {
+    public init(id: UUID = UUID(), exerciseID: String, sets: Int, low: Int, high: Int, rest: Int, superset: UUID? = nil, alternates: [String]? = nil) {
+        self.superset = superset; self.alternates = alternates
         self.id = id; self.exerciseID = exerciseID; self.sets = sets
         self.low = min(low, high); self.high = max(low, high); self.rest = rest
     }
 
     public var exercise: Exercise? { ExerciseLibrary[exerciseID] }
+
+    /// Every exercise this slot can use, this one first.
+    public var options: [String] { [exerciseID] + (alternates ?? []).filter { $0 != exerciseID } }
+
+    /// The same slot with another of its options chosen.
+    public func choosing(_ id: String) -> PlannedExercise {
+        var copy = self
+        copy.exerciseID = id
+        copy.alternates = alternates == nil ? nil : options.filter { $0 != id }
+        return copy
+    }
 
     /// "3 × 8–12" or "3 × 30–45 s"
     public var summary: String {
@@ -205,18 +223,41 @@ public struct PlanDay: Codable, Hashable, Identifiable, Sendable {
 
     /// Working time plus rest, rounded to five minutes.
     public var estimatedMinutes: Int {
-        let seconds = exercises.reduce(0) { $0 + $1.sets * ($1.rest + 40) + 60 }
+        let seconds = exercises.indices.reduce(0) { total, index in
+            let item = exercises[index]
+            return total + item.sets * ((isLinkedToNext(index) ? 0 : item.rest) + 40) + 60
+        }
         return max(5, Int((Double(seconds) / 300).rounded()) * 5)
+    }
+
+    /// Whether the exercise at this position is a superset with the one after it.
+    public func isLinkedToNext(_ index: Int) -> Bool {
+        guard exercises.indices.contains(index + 1), let group = exercises[index].superset else { return false }
+        return exercises[index + 1].superset == group
+    }
+
+    public func isInSuperset(_ index: Int) -> Bool { isLinkedToNext(index) || (index > 0 && isLinkedToNext(index - 1)) }
+
+    public mutating func setLinkedToNext(_ index: Int, _ linked: Bool) {
+        guard exercises.indices.contains(index + 1), linked != isLinkedToNext(index) else { return }
+        // The run of exercises from the next one on moves to this group, or to one of its own.
+        var end = index + 1
+        while isLinkedToNext(end) { end += 1 }
+        let start = isInSuperset(index) ? exercises[index].superset : nil
+        let group = linked ? start ?? UUID() : UUID()
+        if linked { exercises[index].superset = group }
+        for position in (index + 1)...end { exercises[position].superset = group }
     }
 }
 
 public struct Plan: Codable, Hashable, Identifiable, Sendable {
-    public enum Source: String, Codable, Sendable { case adaptive, program, coach }
+    public enum Source: String, Codable, Sendable { case adaptive, program, coach, custom }
 
     public var id: UUID
     public var name: String
     public var detail: String
     public var source: Source
+    /// 0 means the plan repeats until the person changes it.
     public var weeks: Int
     public var days: [PlanDay]
     /// Whether targets move with logged results. Fixed programs keep their written sets and reps.
@@ -229,12 +270,21 @@ public struct Plan: Codable, Hashable, Identifiable, Sendable {
         self.weeks = weeks; self.days = days; self.adapts = adapts; self.completed = completed
     }
 
+    public var isOngoing: Bool { weeks == 0 }
     public var totalWorkouts: Int { weeks * days.count }
     public var isFinished: Bool { totalWorkouts > 0 && completed >= totalWorkouts }
     /// 1-based, capped at the last week.
-    public var currentWeek: Int { days.isEmpty ? 1 : min(weeks, completed / days.count + 1) }
+    public var currentWeek: Int { days.isEmpty ? 1 : min(isOngoing ? .max : weeks, completed / days.count + 1) }
+    public var weekText: String { isOngoing ? "Week \(currentWeek)" : "Week \(currentWeek) of \(weeks)" }
     public var nextDay: PlanDay? { days.isEmpty ? nil : days[completed % days.count] }
     public var progress: Double { totalWorkouts == 0 ? 0 : min(1, Double(completed) / Double(totalWorkouts)) }
     /// Every fourth week is lighter so the body can recover.
-    public var isRecoveryWeek: Bool { adapts && !isFinished && currentWeek.isMultiple(of: 4) }
+    public var isRecoveryWeek: Bool { adapts && !isOngoing && !isFinished && currentWeek.isMultiple(of: 4) }
+
+    /// Changes the days while keeping the same workout up next, when it is still there.
+    public mutating func setDays(_ new: [PlanDay]) {
+        let next = nextDay?.id, round = days.isEmpty ? 0 : completed / days.count, position = days.isEmpty ? 0 : completed % days.count
+        days = new
+        completed = new.isEmpty ? 0 : round * new.count + (new.firstIndex { $0.id == next } ?? min(position, new.count - 1))
+    }
 }

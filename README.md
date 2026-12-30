@@ -17,6 +17,8 @@ To see the app with sample data, add `-demo` under **Product > Scheme > Edit Sch
 
 ## What it does
 
+- **Your own plan.** Add your own exercises, link supersets, let exercises take turns, and get tips on order and balance.
+- **My Gym.** Say which machines it has and how it is laid out, and keep your entry code one tap away.
 - **Logging.** One exercise at a time, with last results filled in and a rest timer after each set.
 - **Core timer.** Five ready-made routines plus your own, with spoken cues, sounds and haptics that keep going when the phone is locked.
 - **Three kinds of plan.** An adaptive plan, five fixed programs, and a coach that uses Apple's on-device model.

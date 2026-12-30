@@ -39,7 +39,7 @@ final class GymUITests: XCTestCase {
             return issue.element == nil || frame.maxY > app.frame.height - 230 || frame.minY < 110 || issue.element?.isEnabled == false
         case .textClipped:
             // The spoken label is longer than the visible text on purpose, or the text is a number that shrinks to fit.
-            return ["Goal: ", "Trains ", "Weight, ", "Reps, ", "Next: "].contains { text.hasPrefix($0) } || text.contains("seconds work")
+            return ["Goal: ", "Trains ", "Last time: ", "Workout time", "Weight, ", "Reps, ", "Next: "].contains { text.hasPrefix($0) } || text.contains("seconds work")
         case .dynamicType:
             // The largest numbers already fill the screen, so they stop growing. Bar buttons are sized by the system.
             // The core timer swaps to a scrolling layout and Settings uses system headers; testLargestText shows both growing.
@@ -163,6 +163,121 @@ final class GymUITests: XCTestCase {
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Coach'")).firstMatch.tap()
         XCTAssert(app.navigationBars["Coach"].waitForExistence(timeout: 5))
         snap("18-coach")
+    }
+
+    private func followOwnPlan() {
+        app.tabBars.buttons["Plan"].tap()
+        app.swipeUp()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Programs'")).firstMatch.tap()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Upper Body Split'")).firstMatch.tap()
+        XCTAssert(app.buttons["Follow This Plan"].waitForExistence(timeout: 5))
+        snap("27-split")
+        app.buttons["Follow This Plan"].tap()
+        XCTAssert(app.navigationBars["Programs"].waitForExistence(timeout: 5))
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssert(app.staticTexts["Upper Body Split"].waitForExistence(timeout: 5))
+    }
+
+    func testPlanTipsAndSupersets() throws {
+        launch("-demo")
+        XCTAssert(app.buttons["Start Workout"].waitForExistence(timeout: 20))
+        followOwnPlan()
+        snap("28-own-plan")
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Improve your plan'")).firstMatch.tap()
+        XCTAssert(app.buttons["Reorder Days"].waitForExistence(timeout: 5))
+        snap("29-tips")
+        try audit("tips")
+        app.buttons["Reorder Days"].tap()
+        XCTAssert(app.buttons["Undo Last Change"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Reorder Days"].exists)
+        app.navigationBars.buttons.firstMatch.tap()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Pull'")).firstMatch.tap()
+        XCTAssert(app.buttons["Start Pull"].waitForExistence(timeout: 5))
+        snap("30-day")
+        try audit("day")
+        app.buttons["Start Pull"].tap()
+        XCTAssert(app.buttons["Next Exercise"].firstMatch.waitForExistence(timeout: 5))
+        for _ in 0..<2 { app.buttons["Next Exercise"].firstMatch.tap() }
+        XCTAssert(app.staticTexts["Rope Hammer Curl"].waitForExistence(timeout: 5))
+        snap("31-superset")
+        try audit("superset")
+        app.buttons["Log Set 1"].tap()
+        XCTAssert(app.staticTexts["Reverse Cable Curl"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Skip rest"].exists)
+        app.buttons["Log Set 1"].tap()
+        XCTAssert(app.staticTexts["Rope Hammer Curl"].waitForExistence(timeout: 5))
+        XCTAssert(app.buttons["Skip rest"].waitForExistence(timeout: 5))
+        XCTAssert(app.buttons["Log Set 2"].exists)
+    }
+
+    func testTakingTurns() throws {
+        launch("-demo")
+        XCTAssert(app.buttons["Start Workout"].waitForExistence(timeout: 20))
+        followOwnPlan()
+        app.tabBars.buttons["Today"].tap()
+        app.buttons["Start Workout"].tap()
+        XCTAssert(app.buttons["Next Exercise"].firstMatch.waitForExistence(timeout: 5))
+        for _ in 0..<3 { app.buttons["Next Exercise"].firstMatch.tap() }
+        XCTAssert(app.buttons["Do Another One Today"].waitForExistence(timeout: 5))
+        snap("32-turns")
+        app.buttons["Do Another One Today"].tap()
+        app.buttons["Triceps Pushdown"].firstMatch.tap()
+        XCTAssert(app.staticTexts["Triceps Pushdown"].waitForExistence(timeout: 5))
+    }
+
+    func testCreatingAPlanWithMyOwnExercise() throws {
+        launch("-demo")
+        XCTAssert(app.buttons["Start Workout"].waitForExistence(timeout: 20))
+        app.tabBars.buttons["Plan"].tap()
+        app.swipeUp()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Create your own'")).firstMatch.tap()
+        XCTAssert(app.navigationBars["New Plan"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Save"].isEnabled)
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Day 1'")).firstMatch.tap()
+        app.buttons["Add Exercise"].tap()
+        XCTAssert(app.buttons["Create Your Own"].waitForExistence(timeout: 5))
+        snap("33-picker")
+        app.buttons["Create Your Own"].tap()
+        XCTAssert(app.navigationBars["New Exercise"].waitForExistence(timeout: 5))
+        app.textFields["Exercise name"].tap()
+        app.typeText("Landmine Press")
+        snap("34-new-exercise")
+        app.navigationBars["New Exercise"].buttons["Save"].tap()
+        let added = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Landmine Press'")).firstMatch
+        XCTAssert(added.waitForExistence(timeout: 5))
+        added.tap()
+        XCTAssert(app.buttons["Add an Exercise to Take Turns"].waitForExistence(timeout: 5))
+        snap("35-planned")
+        app.navigationBars["Landmine Press"].buttons["Cancel"].tap()
+        app.navigationBars.buttons.firstMatch.tap()
+        app.buttons["Save"].tap()
+        XCTAssert(app.staticTexts["My Plan"].waitForExistence(timeout: 5))
+        app.tabBars.buttons["Today"].tap()
+        app.buttons["Start Workout"].tap()
+        XCTAssert(app.staticTexts["Landmine Press"].waitForExistence(timeout: 5))
+        XCTAssert(app.buttons["Log Set 1"].exists)
+        snap("36-own-exercise")
+    }
+
+    func testMyGym() throws {
+        launch("-demo", "-pass")
+        XCTAssert(app.buttons["Gym Pass"].waitForExistence(timeout: 20))
+        app.buttons["Gym Pass"].tap()
+        XCTAssert(app.images["Gym entry code"].waitForExistence(timeout: 5))
+        snap("37-pass")
+        app.buttons["Done"].tap()
+        app.buttons["Settings"].tap()
+        app.buttons["My Gym"].tap()
+        XCTAssert(app.buttons["Show Gym Pass"].waitForExistence(timeout: 5))
+        snap("38-gym")
+        try audit("gym")
+        app.buttons["Machines and Stations"].tap()
+        XCTAssert(app.switches["Leg Press"].waitForExistence(timeout: 5))
+        snap("39-stations")
+        app.navigationBars.buttons.firstMatch.tap()
+        app.buttons["Layout"].tap()
+        XCTAssert(app.staticTexts["Cables"].waitForExistence(timeout: 5))
+        snap("40-layout")
     }
 
     func testLightMode() throws {

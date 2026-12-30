@@ -18,9 +18,7 @@ struct SettingsView: View {
                         Picker("Goal", selection: $model.data.profile.goal) { ForEach(Goal.allCases) { Text($0.name).tag($0) } }.pickerStyle(.navigationLink)
                         Picker("Experience", selection: $model.data.profile.experience) { ForEach(Experience.allCases) { Text($0.name).tag($0) } }.pickerStyle(.navigationLink)
                         Stepper("Days a week: \(model.data.profile.daysPerWeek)", value: $model.data.profile.daysPerWeek, in: 1...6)
-                        NavigationLink("Equipment") {
-                            ScrollView { EquipmentPicker(selection: $model.data.profile.equipment).padding(20).readableWidth() }.page().navigationTitle("Equipment")
-                        }
+                        NavigationLink("My Gym") { GymView() }
                         Picker("Units", selection: $model.data.profile.unit) {
                             Text("Kilograms").tag(WeightUnit.kg)
                             Text("Pounds").tag(WeightUnit.lb)
@@ -52,7 +50,7 @@ struct SettingsView: View {
                     Section {
                         ShareLink("Export My Data", item: Export(data: model.data), preview: SharePreview("GymAI data"))
                     } footer: {
-                        Text("Your workouts stay on your iPhone. There is no account and no tracking.").foregroundStyle(Palette.secondary)
+                        Text("Your workouts stay on your iPhone, and exports leave out your gym pass. There is no account and no tracking.").foregroundStyle(Palette.secondary)
                     }
                 }
                 .listRowBackground(Palette.surface)
@@ -99,7 +97,7 @@ struct SettingsView: View {
 nonisolated struct Export: Transferable {
     let data: AppData
     static var transferRepresentation: some TransferRepresentation {
-        DataRepresentation(exportedContentType: .json) { try DataStore.encoder.encode($0.data) }
+        DataRepresentation(exportedContentType: .json) { try DataStore.encoder.encode($0.data.forExport) }
             .suggestedFileName("gym-data.json")
     }
 }

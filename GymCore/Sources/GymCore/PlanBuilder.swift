@@ -13,6 +13,11 @@ public enum PlanBuilder {
         return Plan(name: "Your Adaptive Plan", detail: detail, source: .adaptive, weeks: 8, days: days, adapts: true)
     }
 
+    static func legDay(for profile: Profile) -> PlanDay {
+        var used: [String: Int] = [:]
+        return PlanDay(name: "Legs", exercises: fill([.squat, .hinge, .legExtension, .legCurl, .calves], profile: profile, used: &used))
+    }
+
     static func split(days: Int) -> [(String, [MovementPattern])] {
         let push: [MovementPattern] = [.horizontalPush, .verticalPush, .chestIsolation, .lateralRaise, .triceps]
         let pull: [MovementPattern] = [.verticalPull, .horizontalPull, .rearDelt, .biceps, .core]
@@ -54,7 +59,7 @@ public enum PlanBuilder {
     }
 
     private static func pick(_ pattern: MovementPattern, profile: Profile, used: [String: Int], excluding: [Exercise]) -> Exercise? {
-        ExerciseLibrary.available(with: profile.equipment)
+        ExerciseLibrary.available(for: profile)
             .filter { candidate in
                 candidate.pattern == pattern
                     && candidate.difficulty <= profile.experience.maxDifficulty
@@ -120,9 +125,12 @@ public struct Program: Identifiable, Sendable {
     public func plan() -> Plan {
         let days = days.map { day in
             PlanDay(name: day.name, exercises: day.exercises.map {
-                PlannedExercise(exerciseID: $0.exerciseID, sets: $0.sets, low: $0.low, high: $0.high, rest: $0.rest)
+                PlannedExercise(exerciseID: $0.exerciseID, sets: $0.sets, low: $0.low, high: $0.high, rest: $0.rest,
+                                superset: $0.superset, alternates: $0.alternates)
             })
         }
+        // Programs with no end belong to the person from the start, and move with what they log.
+        if weeks == 0 { return Plan(name: name, detail: detail, source: .custom, weeks: 0, days: days, adapts: true) }
         return Plan(name: name, detail: detail, source: .program, weeks: weeks, days: days, adapts: false)
     }
 }
@@ -144,6 +152,17 @@ public enum ProgramLibrary {
             day("Pull B", p("lat-pulldown", 4, 6, 10, 120), p("cable-row", 3, 8, 12, 90), p("rear-delt-fly", 3, 12, 20, 45), p("barbell-curl", 3, 8, 12, 60)),
             day("Legs B", p("romanian-deadlift", 4, 6, 8, 150), p("leg-press", 3, 10, 15, 120), p("bulgarian-split-squat", 3, 8, 12, 90), p("machine-calf-raise", 4, 12, 20, 45), p("cable-crunch", 3, 12, 15, 60)),
         ]),
+        Program(id: "upper-split", name: "Upper Body Split", detail: "Push, pull, chest and back, then shoulders and arms. Triceps exercises take turns.",
+                level: .intermediate, weeks: 0, days: [
+            day("Push", p("incline-dumbbell-bench", 3, 8, 12, 90), p("dumbbell-shoulder-press", 3, 8, 12, 90), p("dumbbell-bench", 3, 8, 12, 90),
+                triceps, p("leaning-cable-raise", 3, 10, 15, 60), triceps, p("machine-fly", 3, 10, 15, 60)),
+            day("Pull", p("lat-pulldown", 3, 8, 12, 90), p("machine-row", 3, 8, 12, 90), curls[0], curls[1],
+                p("machine-rear-delt", 3, 10, 15, 60), p("preacher-machine", 3, 10, 15, 60)),
+            day("Chest and Back", p("incline-dumbbell-bench", 3, 8, 12, 90), p("dumbbell-bench", 3, 8, 12, 90), p("lat-pulldown", 3, 8, 12, 90),
+                p("machine-row", 3, 8, 12, 90), p("machine-fly", 3, 10, 15, 60), p("machine-rear-delt", 3, 10, 15, 60)),
+            day("Shoulders and Arms", p("dumbbell-shoulder-press", 3, 8, 12, 90), curls[0], curls[1], triceps,
+                p("leaning-cable-raise", 3, 10, 15, 60), triceps, p("preacher-machine", 3, 10, 15, 60)),
+        ]),
         Program(id: "upper-lower", name: "Upper Lower", detail: "Four days that balance strength and size.",
                 level: .intermediate, weeks: 8, days: [
             day("Upper Strength", p("bench-press", 4, 4, 6, 180), p("barbell-row", 4, 4, 6, 150), p("overhead-press", 3, 6, 8, 120), p("lat-pulldown", 3, 8, 10, 90)),
@@ -164,6 +183,13 @@ public enum ProgramLibrary {
             day("Day 3", p("bodyweight-squat", 4, 15, 20, 60), p("push-up", 4, 6, 15, 60), p("calf-raise", 3, 15, 25, 45), p("dead-bug", 3, 8, 12, 45)),
         ]),
     ]
+
+    private static let triceps = PlannedExercise(exerciseID: "cross-body-triceps", sets: 3, low: 10, high: 15, rest: 60,
+                                                 alternates: ["rope-overhead-triceps", "triceps-pushdown"])
+    private static let curls: [PlannedExercise] = {
+        let group = UUID()
+        return ["rope-hammer-curl", "reverse-cable-curl"].map { PlannedExercise(exerciseID: $0, sets: 3, low: 10, high: 15, rest: 60, superset: group) }
+    }()
 
     private static func day(_ name: String, _ exercises: PlannedExercise...) -> PlanDay { PlanDay(name: name, exercises: exercises) }
     private static func p(_ id: String, _ sets: Int, _ low: Int, _ high: Int, _ rest: Int) -> PlannedExercise {

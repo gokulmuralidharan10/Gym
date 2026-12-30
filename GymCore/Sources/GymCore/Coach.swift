@@ -31,7 +31,7 @@ public struct CoachDraft: Sendable {
         let cleaned: [PlanDay] = days.prefix(6).compactMap { day in
             var seen: Set<String> = []
             let exercises = day.items.prefix(8).compactMap { item -> PlannedExercise? in
-                guard let exercise = ExerciseLibrary[item.exerciseID], exercise.isAvailable(with: profile.equipment),
+                guard let exercise = ExerciseLibrary[item.exerciseID], profile.canDo(exercise),
                       seen.insert(exercise.id).inserted else { return nil }
                 let range = exercise.measure == .time ? 10...120 : 1...30
                 return PlannedExercise(exerciseID: exercise.id, sets: item.sets.clamped(to: 1...6),
@@ -53,7 +53,7 @@ public enum CoachPrompt {
     /// Compact on purpose: the on-device model has a small context window.
     public static func instructions(data: AppData, now: Date) -> String {
         let profile = data.profile
-        let catalog = ExerciseLibrary.available(with: profile.equipment)
+        let catalog = ExerciseLibrary.available(for: profile)
             .filter { $0.difficulty <= profile.experience.maxDifficulty }
         let grouped = MuscleGroup.allCases.compactMap { muscle -> String? in
             let ids = catalog.filter { $0.primary == muscle }.map(\.id)
@@ -63,11 +63,16 @@ public enum CoachPrompt {
         You are a friendly strength coach inside a gym app. Answer in plain, short sentences.
         Do not diagnose injuries or give medical advice. If someone mentions pain or a health condition, suggest they check with a doctor or physiotherapist first.
         The person: goal is \(profile.goal.rawValue), experience is \(profile.experience.rawValue), trains \(profile.daysPerWeek) days a week.
-        Current plan: \(data.plan.map { "\($0.name), week \($0.currentWeek) of \($0.weeks)" } ?? "none").
+        Current plan: \(data.plan.map { "\($0.name), \($0.weekText.lowercased()).\n" + outline($0) } ?? "none.")
         \(recent(data, now: now))
         When you write a plan, only use these exercise ids:
         \(grouped.joined(separator: "\n"))
         """
+    }
+
+    /// The days in short form, so the coach can comment on them.
+    static func outline(_ plan: Plan) -> String {
+        plan.days.map { "\($0.name): \($0.exercises.prefix(8).compactMap { $0.exercise?.name }.joined(separator: ", "))" }.joined(separator: "\n")
     }
 
     static func recent(_ data: AppData, now: Date) -> String {

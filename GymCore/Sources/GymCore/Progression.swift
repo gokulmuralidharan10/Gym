@@ -51,7 +51,7 @@ public enum Progression {
 
         guard let last = past.first else {
             guard let start = exercise.startWeight else {
-                return make(0, target.low, .first, "First time: stop while you still have a little left.")
+                return make(0, target.low, .first, "First time: " + (exercise.measure == .weightReps ? "enter the weight you use, and it will be filled in next time." : "stop while you still have a little left."))
             }
             let scale = switch profile.experience { case .beginner: 1.0; case .intermediate: 1.5; case .advanced: 2.0 }
             return make(round(start * scale, exercise, profile.unit), target.low, .first,
@@ -116,12 +116,86 @@ public enum Progression {
 extension Workout {
     /// Turns a plan day into a workout with every set pre-filled from the last results.
     public static func from(_ day: PlanDay, plan: Plan, history: [Workout], profile: Profile, now: Date) -> Workout {
-        let entries = day.exercises.compactMap { target -> LoggedExercise? in
-            guard let next = Progression.suggest(target, history: history, profile: profile, adapts: plan.adapts,
-                                                 recoveryWeek: plan.isRecoveryWeek, now: now) else { return nil }
-            let sets = (0..<next.sets).map { _ in LoggedSet(weight: next.weight, reps: next.reps, seconds: next.seconds) }
-            return LoggedExercise(exerciseID: target.exerciseID, sets: sets, target: target)
+        let entries = Rotation.resolve(day.exercises, history: history).compactMap {
+            LoggedExercise.from($0, history: history, profile: profile, adapts: plan.adapts, recoveryWeek: plan.isRecoveryWeek, now: now)
         }
         return Workout(title: day.name, start: now, exercises: entries, planID: plan.id, dayID: day.id)
+    }
+
+    /// Positions done back to back with this one, itself included.
+    public func superset(at index: Int) -> ClosedRange<Int> {
+        guard let group = exercises[index].target?.superset else { return index...index }
+        var low = index, high = index
+        while low > 0, exercises[low - 1].target?.superset == group { low -= 1 }
+        while high + 1 < exercises.count, exercises[high + 1].target?.superset == group { high += 1 }
+        return low...high
+    }
+
+    /// Where to go after logging a set of this exercise, and whether to rest first. Nil when everything is done.
+    public func next(after id: UUID) -> (id: UUID, rests: Bool)? {
+        guard let index = exercises.firstIndex(where: { $0.id == id }) else { return nil }
+        func done(_ i: Int) -> Int { exercises[i].sets.count(where: \.isDone) }
+        let group = superset(at: index)
+        // The partner that is a set behind comes straight away.
+        if let partner = group.first(where: { $0 > index && !exercises[$0].isComplete && done($0) < done(index) }) {
+            return (exercises[partner].id, false)
+        }
+        if let behind = group.filter({ !exercises[$0].isComplete }).min(by: { (done($0), $0) < (done($1), $1) }) {
+            return (exercises[behind].id, true)
+        }
+        let order = Array(exercises[(group.upperBound + 1)...]) + Array(exercises[..<group.lowerBound])
+        return order.first { !$0.isComplete }.map { ($0.id, true) }
+    }
+
+    /// Uses another option for a slot that has several. When a later slot already had it, the two trade places.
+    public mutating func choose(_ option: String, for id: UUID, history: [Workout], profile: Profile, adapts: Bool, recoveryWeek: Bool, now: Date) {
+        guard let index = exercises.firstIndex(where: { $0.id == id }), exercises[index].doneSets == 0,
+              let target = exercises[index].target, target.options.contains(option), option != target.exerciseID else { return }
+        func fill(_ position: Int, _ target: PlannedExercise) {
+            guard var fresh = LoggedExercise.from(target, history: history, profile: profile, adapts: adapts, recoveryWeek: recoveryWeek, now: now) else { return }
+            fresh.id = exercises[position].id
+            fresh.note = exercises[position].note
+            exercises[position] = fresh
+        }
+        let old = target.exerciseID
+        if let other = exercises.firstIndex(where: { $0.exerciseID == option && $0.doneSets == 0 && $0.target?.options.contains(old) == true }),
+           let traded = exercises[other].target?.choosing(old) { fill(other, traded) }
+        fill(index, target.choosing(option))
+    }
+}
+
+extension LoggedExercise {
+    public var doneSets: Int { sets.count(where: \.isDone) }
+
+    /// Every set pre-filled from the last results.
+    static func from(_ target: PlannedExercise, history: [Workout], profile: Profile, adapts: Bool, recoveryWeek: Bool, now: Date) -> LoggedExercise? {
+        guard let next = Progression.suggest(target, history: history, profile: profile, adapts: adapts, recoveryWeek: recoveryWeek, now: now) else { return nil }
+        let sets = (0..<next.sets).map { _ in LoggedSet(weight: next.weight, reps: next.reps, seconds: next.seconds) }
+        return LoggedExercise(exerciseID: target.exerciseID, sets: sets, target: target)
+    }
+}
+
+/// Picks which exercise to use in slots where several take turns.
+enum Rotation {
+    static func resolve(_ slots: [PlannedExercise], history: [Workout]) -> [PlannedExercise] {
+        // Later in a workout counts as more recent, so two slots sharing options stay evenly spread.
+        var last: [String: (Date, Int)] = [:]
+        for workout in history {
+            for (position, entry) in workout.exercises.enumerated() where (last[entry.exerciseID] ?? (.distantPast, 0)) < (workout.start, position) {
+                last[entry.exerciseID] = (workout.start, position)
+            }
+        }
+        var taken = Set(slots.filter { $0.options.count == 1 }.map(\.exerciseID))
+        return slots.map { slot in
+            guard slot.options.count > 1 else { return slot }
+            let known = slot.options.filter { ExerciseLibrary[$0] != nil }
+            let free = known.filter { !taken.contains($0) }
+            let pick = (free.isEmpty ? known : free).enumerated().min {
+                let a = last[$0.element] ?? (.distantPast, 0), b = last[$1.element] ?? (.distantPast, 0)
+                return a == b ? $0.offset < $1.offset : a < b
+            }?.element ?? slot.exerciseID
+            taken.insert(pick)
+            return slot.choosing(pick)
+        }
     }
 }

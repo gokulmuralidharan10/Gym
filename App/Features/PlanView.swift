@@ -4,6 +4,12 @@ import GymCore
 struct PlanView: View {
     @Environment(AppModel.self) private var model
     @State private var candidate: Plan?
+    @State private var editor: Editor?
+
+    private enum Editor: Identifiable {
+        case new, current(Plan)
+        var id: String { if case .current = self { "current" } else { "new" } }
+    }
 
     var body: some View {
         NavigationStack {
@@ -11,6 +17,12 @@ struct PlanView: View {
                 VStack(spacing: 14) {
                     if let plan = model.data.plan { current(plan) }
                     SectionTitle(model.data.plan == nil ? "Choose a plan" : "Change plan").padding(.top, 16)
+                    choice("Create your own", "Name your days and add any exercise, including your own.", "square.and.pencil") { editor = .new }
+                    ForEach(model.data.savedPlans) { plan in
+                        let remove = Button("Delete Plan", systemImage: "trash", role: .destructive) { model.data.savedPlans.removeAll { $0.id == plan.id } }
+                        choice(plan.name, "Your saved plan, \(plan.days.count) \(plan.days.count == 1 ? "day" : "days").", "bookmark.fill") { candidate = plan }
+                            .contextMenu { remove }.accessibilityActions { remove }
+                    }
                     choice("Adaptive plan", "Built for your goal, days and equipment. Adjusts as you log.", "wand.and.stars") {
                         candidate = PlanBuilder.build(for: model.data.profile)
                     }
@@ -25,6 +37,9 @@ struct PlanView: View {
             .page()
             .navigationTitle("Plan")
             .sheet(item: $candidate) { PlanPreview(plan: $0) }
+            .sheet(item: $editor) { editor in
+                if case .current(let plan) = editor { PlanEditor(plan: plan) } else { PlanEditor(plan: nil) }
+            }
         }
     }
 
@@ -32,20 +47,28 @@ struct PlanView: View {
         VStack(alignment: .leading, spacing: 14) {
             Text(plan.name).font(.display(.title, .black)).foregroundStyle(Palette.ink).accessibilityAddTraits(.isHeader)
             Text(plan.detail).foregroundStyle(Palette.secondary)
-            ProgressView(value: plan.progress).tint(Palette.accent).accessibilityHidden(true)
-            Text(plan.isFinished ? "Complete" : "Week \(plan.currentWeek) of \(plan.weeks), \(plan.completed) of \(plan.totalWorkouts) workouts done")
+            if !plan.isOngoing { ProgressView(value: plan.progress).tint(Palette.accent).accessibilityHidden(true) }
+            Text(plan.isFinished ? "Complete" : plan.isOngoing ? "\(plan.weekText), \(plan.completed) \(plan.completed == 1 ? "workout" : "workouts") done" : "\(plan.weekText), \(plan.completed) of \(plan.totalWorkouts) workouts done")
                 .font(.subheadline.weight(.semibold)).foregroundStyle(Palette.secondary)
             if plan.isRecoveryWeek {
                 Label("Recovery week. Weights are lighter on purpose.", systemImage: "leaf.fill").font(.subheadline).foregroundStyle(Palette.ink)
             }
+            Button("Edit Plan", systemImage: "pencil") { editor = .current(plan) }.buttonStyle(.soft)
         }
         .card()
+        let tips = model.data.planTips.count
+        if tips > 0 {
+            NavigationLink { PlanTipsView() } label: {
+                ChoiceLabel(title: "Improve your plan", detail: tips == 1 ? "1 suggestion" : "\(tips) suggestions", symbol: "lightbulb.fill")
+            }
+            .buttonStyle(.plain)
+        }
         ForEach(plan.days) { day in
             NavigationLink { DayView(dayID: day.id) } label: {
                 HStack(spacing: 14) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(day.name).font(.headline).foregroundStyle(Palette.ink)
-                        Text("\(day.exercises.count) exercises, about \(day.estimatedMinutes) min").font(.subheadline).foregroundStyle(Palette.secondary)
+                        Text(day.summary).font(.subheadline).foregroundStyle(Palette.secondary)
                     }
                     .multilineTextAlignment(.leading)
                     Spacer(minLength: 0)
@@ -85,34 +108,16 @@ struct ChoiceLabel: View {
     }
 }
 
-/// One day of the current plan. Exercises can be changed, reordered or swapped.
+/// One day of the current plan, ready to start or change.
 struct DayView: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
     let dayID: UUID
-    @State private var editing: PlannedExercise?
-    @State private var showsPicker = false
-
-    private var index: Int? { model.data.plan?.days.firstIndex { $0.id == dayID } }
 
     var body: some View {
-        if let plan = model.data.plan, let index {
-            let day = plan.days[index]
-            List {
-                Section {
-                    ForEach(day.exercises) { item in
-                        Button { editing = item } label: { PlannedRow(item: item) }
-                            .accessibilityHint("Double tap to change")
-                    }
-                    .onMove { model.data.plan?.days[index].exercises.move(fromOffsets: $0, toOffset: $1) }
-                    .onDelete { model.data.plan?.days[index].exercises.remove(atOffsets: $0) }
-                    Button("Add Exercise", systemImage: "plus") { showsPicker = true }.font(.body.weight(.semibold)).foregroundStyle(Palette.accent)
-                } footer: {
-                    Text("About \(day.estimatedMinutes) min. Tap an exercise to change it.").foregroundStyle(Palette.secondary)
-                }
-                .listRowBackground(Palette.surface)
-            }
-            .page()
+        if let plan = model.data.plan, let day = plan.days.first(where: { $0.id == dayID }) {
+            DayEditor(day: Binding(get: { model.data.plan?.days.first { $0.id == dayID } ?? day }, set: { new in
+                if let index = model.data.plan?.days.firstIndex(where: { $0.id == dayID }) { model.data.plan?.days[index] = new }
+            }))
             .navigationTitle(day.name)
             .toolbar { EditButton() }
             .safeAreaBar(edge: .bottom) {
@@ -120,72 +125,8 @@ struct DayView: View {
                     .buttonStyle(.primary).disabled(day.exercises.isEmpty && model.data.active == nil)
                     .padding(.horizontal, 20).padding(.bottom, 8).readableWidth()
             }
-            .sheet(item: $editing) { item in
-                PlannedEditor(item: item) { changed in
-                    if let row = model.data.plan?.days[index].exercises.firstIndex(where: { $0.id == item.id }) {
-                        model.data.plan?.days[index].exercises[row] = changed
-                    }
-                }
-            }
-            .sheet(isPresented: $showsPicker) {
-                ExercisePicker { model.data.plan?.days[index].exercises.append(PlanBuilder.target(for: $0, profile: model.data.profile)) }
-            }
             .onDisappear { model.syncWatch() }
         }
-    }
-}
-
-struct PlannedRow: View {
-    let item: PlannedExercise
-    var body: some View {
-        if let exercise = item.exercise {
-            HStack(spacing: 14) {
-                ExerciseBadge(exercise: exercise)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(exercise.name).font(.headline).foregroundStyle(Palette.ink)
-                    Text(item.summary).font(.subheadline.monospacedDigit()).foregroundStyle(Palette.secondary).accessibilityLabel(item.spoken)
-                }
-                Spacer(minLength: 0)
-            }
-            .contentShape(.rect)
-            .accessibilityElement(children: .combine)
-        }
-    }
-}
-
-private struct PlannedEditor: View {
-    @Environment(\.dismiss) private var dismiss
-    @State var item: PlannedExercise
-    let save: (PlannedExercise) -> Void
-    @State private var showsSwap = false
-    @Environment(AppModel.self) private var model
-
-    var body: some View {
-        let timed = item.exercise?.measure == .time
-        NavigationStack {
-            Form {
-                Section {
-                    Stepper("Sets: \(item.sets)", value: $item.sets, in: 1...10)
-                    Stepper(timed ? "From: \(item.low) seconds" : "From: \(item.low) reps", value: $item.low, in: 1...item.high, step: 1)
-                    Stepper(timed ? "To: \(item.high) seconds" : "To: \(item.high) reps", value: $item.high, in: item.low...300, step: 1)
-                    Stepper("Rest: \(item.rest) seconds", value: $item.rest, in: 0...600, step: 15)
-                }
-                Section { Button("Swap Exercise", systemImage: "arrow.triangle.2.circlepath") { showsSwap = true } }
-            }
-            .page()
-            .navigationTitle(item.exercise?.name ?? "").navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel", role: .cancel) { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Save") { save(item); dismiss() } }
-            }
-            .sheet(isPresented: $showsSwap) {
-                ExercisePicker(replacing: item.exercise) { new in
-                    let target = PlanBuilder.target(for: new, profile: model.data.profile)
-                    item.exerciseID = new.id; item.sets = target.sets; item.low = target.low; item.high = target.high; item.rest = target.rest
-                }
-            }
-        }
-        .presentationDetents([.medium, .large])
     }
 }
 
@@ -201,15 +142,15 @@ struct PlanPreview: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     Text(plan.detail).font(.title3).foregroundStyle(Palette.secondary)
-                    Label("\(plan.weeks) weeks, \(plan.days.count) \(plan.days.count == 1 ? "workout" : "workouts") a week", systemImage: "calendar").font(.headline).foregroundStyle(Palette.ink)
-                    if let old = model.data.plan, old.completed > 0, !old.isFinished {
-                        Label("Replaces \(old.name). Your workout history stays.", systemImage: "arrow.triangle.2.circlepath").foregroundStyle(Palette.secondary)
+                    Label(plan.isOngoing ? "\(plan.days.count) \(plan.days.count == 1 ? "day" : "days"), repeating" : "\(plan.weeks) weeks, \(plan.days.count) \(plan.days.count == 1 ? "workout" : "workouts") a week", systemImage: "calendar").font(.headline).foregroundStyle(Palette.ink)
+                    if let old = model.data.plan, old.id != plan.id, old.completed > 0, !old.isFinished {
+                        Label(old.source == .custom ? "\(old.name) is saved so you can come back to it." : "Replaces \(old.name). Your workout history stays.", systemImage: "arrow.triangle.2.circlepath").foregroundStyle(Palette.secondary)
                     }
                     if let note { Label(note, systemImage: "exclamationmark.triangle.fill").foregroundStyle(Palette.ready) }
                     ForEach(plan.days) { day in
                         VStack(alignment: .leading, spacing: 12) {
                             Text(day.name).font(.display(.title3, .bold)).foregroundStyle(Palette.ink).accessibilityAddTraits(.isHeader)
-                            ForEach(day.exercises) { PlannedRow(item: $0) }
+                            ForEach(Array(day.exercises.enumerated()), id: \.element.id) { index, item in PlannedRow(item: item, inSuperset: day.isInSuperset(index)) }
                         }
                         .card()
                     }
@@ -244,7 +185,7 @@ struct ProgramsView: View {
                         VStack(alignment: .leading, spacing: 8) {
                             Text(program.name).font(.display(.title2)).foregroundStyle(Palette.ink)
                             Text(program.detail).foregroundStyle(Palette.secondary)
-                            Text("\(program.level.name), \(program.days.count) days a week, \(program.weeks) weeks").font(.subheadline.weight(.semibold)).foregroundStyle(Palette.accent)
+                            Text(program.weeks == 0 ? "\(program.level.name), \(program.days.count) days, repeating" : "\(program.level.name), \(program.days.count) days a week, \(program.weeks) weeks").font(.subheadline.weight(.semibold)).foregroundStyle(Palette.accent)
                             if let missing = missing(program) {
                                 Label(missing, systemImage: "exclamationmark.triangle.fill").font(.subheadline).foregroundStyle(Palette.ready)
                             }
