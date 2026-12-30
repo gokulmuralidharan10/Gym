@@ -10,7 +10,8 @@ permissions:
   contents: read
 jobs:
   engine:
-    runs-on: macos-26
+    runs-on: ubuntu-latest
+    container: swift:6.2
     steps:
       - uses: actions/checkout@v4
       - run: swift test --package-path GymCore
@@ -54,7 +55,7 @@ jobs:
       - name: Build
         run: |
           status=0
-          xcodebuild build -project Gym.xcodeproj -scheme GymWatch -destination 'platform=watchOS Simulator,name=Apple Watch Series 11 (46mm)' \
+          xcodebuild build -project Gym.xcodeproj -scheme GymWatch -destination 'generic/platform=watchOS Simulator' \
             -derivedDataPath build CODE_SIGNING_ALLOWED=NO -quiet > build.log 2>&1 || status=$?
           grep -E "error:|warning:|FAILED" build.log | sort -u || true
           exit $status

@@ -193,7 +193,7 @@ struct CoreTimerView: View {
     @State private var confirmsEnd = false
 
     var body: some View {
-        TimelineView(.periodic(from: .now, by: reduceMotion ? 0.25 : 0.05)) { context in
+        TimelineView(.animation(minimumInterval: reduceMotion ? 0.25 : 0.1, paused: !session.isRunning || session.isFinished)) { context in
             // Read the clock directly, so a pause or skip shows at once.
             let position = session.timer.position(at: max(context.date, .now))
             Group {

@@ -153,7 +153,7 @@ private struct TrendCard: View {
                 }
                 .chartXSelection(value: $selected)
                 .chartYScale(domain: .automatic(includesZero: false))
-                .chartXScale(range: .plotDimension(padding: 14))
+                .chartXScale(range: .plotDimension(padding: 26))
                 .quietAxes()
                 .frame(height: 180)
                 if points.count < 2 { Text("Log this exercise again to see a trend.").font(.subheadline).foregroundStyle(Palette.secondary) }
