@@ -11,7 +11,11 @@ struct GymApp: App {
             RootView()
                 .environment(model)
                 .tint(Palette.accent)
-                .background(WindowAppearance(appearance: model.data.settings.appearance))
+                .preferredColorScheme(model.data.settings.appearance.scheme)
+                .onChange(of: model.data.settings.appearance) { _, new in
+                    // After SwiftUI's own update, so this has the last word.
+                    Task { new.applyToOpenScreens() }
+                }
                 .task { model.launch() }
         }
         .onChange(of: phase) { _, phase in
@@ -20,26 +24,24 @@ struct GymApp: App {
     }
 }
 
-/// Sets light or dark on the whole window, so sheets that are already open change along with the screen behind them.
-private struct WindowAppearance: UIViewRepresentable {
-    let appearance: Appearance
+extension Appearance {
+    var scheme: ColorScheme? {
+        switch self { case .system: nil; case .light: .light; case .dark: .dark }
+    }
 
-    final class Probe: UIView {
-        var style = UIUserInterfaceStyle.unspecified { didSet { window?.overrideUserInterfaceStyle = style } }
-        override func didMoveToWindow() {
-            super.didMoveToWindow()
-            window?.overrideUserInterfaceStyle = style
+    /// `preferredColorScheme` leaves a sheet that is already open as it was, so change the window and everything open on it too.
+    @MainActor func applyToOpenScreens() {
+        let style: UIUserInterfaceStyle = switch self { case .system: .unspecified; case .light: .light; case .dark: .dark }
+        for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
+            for window in scene.windows {
+                window.overrideUserInterfaceStyle = style
+                var open = window.rootViewController?.presentedViewController
+                while let screen = open {
+                    screen.overrideUserInterfaceStyle = style
+                    open = screen.presentedViewController
+                }
+            }
         }
-    }
-
-    func makeUIView(context: Context) -> Probe {
-        let probe = Probe()
-        probe.isUserInteractionEnabled = false
-        return probe
-    }
-
-    func updateUIView(_ probe: Probe, context: Context) {
-        probe.style = switch appearance { case .system: .unspecified; case .light: .light; case .dark: .dark }
     }
 }
 

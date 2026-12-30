@@ -51,6 +51,9 @@ final class GymUITests: XCTestCase {
     /// Findings checked by hand against the screenshots, each with the reason it is safe to skip.
     private func isExpected(_ issue: XCUIAccessibilityAuditIssue, _ text: String, on screen: String) -> Bool {
         let frame = issue.element?.frame ?? .zero
+        // Drawn by the system: the search field lets the list show through, and Done sits in the sheet's own title bar.
+        if issue.element?.elementType == .searchField { return true }
+        if screen == "how to", text == "Done", issue.auditType == .dynamicType { return true }
         switch issue.auditType {
         case .contrast:
             // Content passing under the translucent bars at either end, disabled buttons, and items the audit cannot name.
@@ -229,6 +232,8 @@ final class GymUITests: XCTestCase {
         XCTAssert(app.buttons["Follow This Plan"].waitForExistence(timeout: 5))
         snap("27-split")
         app.buttons["Follow This Plan"].tap()
+        // The preview shows the plan's name too, so wait for it to close.
+        XCTAssert(app.buttons["Follow This Plan"].waitForNonExistence(timeout: 8))
         XCTAssert(app.staticTexts["Sample Split"].waitForExistence(timeout: 5))
     }
 
@@ -269,6 +274,8 @@ final class GymUITests: XCTestCase {
         XCTAssert(app.buttons["Start Workout"].waitForExistence(timeout: 20))
         followOwnPlan()
         app.tabBars.buttons["Today"].tap()
+        XCTAssert(app.buttons["Start Workout"].waitForExistence(timeout: 5))
+        snap("54-own-today")
         app.buttons["Start Workout"].tap()
         XCTAssert(app.buttons["Next Exercise"].firstMatch.waitForExistence(timeout: 5))
         for _ in 0..<3 { app.buttons["Next Exercise"].firstMatch.tap() }
@@ -446,6 +453,8 @@ final class GymUITests: XCTestCase {
         XCTAssert(app.buttons["Show Start and Finish"].waitForExistence(timeout: 5))
         app.buttons["Show Start and Finish"].tap()
         snap("53-large-how-to")
+        app.swipeUp()
+        snap("55-large-how-to-more")
         app.buttons["Done"].firstMatch.tap()
         app.buttons["Hide Workout"].tap()
         app.tabBars.buttons["Core"].tap()

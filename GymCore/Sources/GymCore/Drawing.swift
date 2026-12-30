@@ -177,7 +177,8 @@ public struct Drawing: Sendable {
         case .barbell where !isFront:
             plate(at: nearArm.end, &marks)
             marks += arms()
-        case .barbell, .bar where isFront:
+        case .barbell,
+             .bar where isFront:
             let mid = nearArm.end.mixed(farArm.end, 0.5), half = (nearArm.end - farArm.end).length / 2 + (held == .barbell ? 13 : 5)
             marks += arms()
             add(.weight, 2.4, mid - Spot(half, 0), mid + Spot(half, 0))

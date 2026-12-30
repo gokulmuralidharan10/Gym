@@ -78,16 +78,15 @@ struct ExerciseDemo: View {
             } else {
                 Group {
                     if isPlaying {
-                        ExerciseLoop(drawing: drawing)
+                        ExerciseLoop(drawing: drawing).frame(height: 190)
                             .accessibilityElement().accessibilityLabel("Moving drawing of \(exercise.name)").accessibilityAddTraits(.isImage)
                     } else {
-                        HStack(spacing: 16) {
+                        AdaptiveStack(spacing: 16) {
                             still("Start", 0)
                             still("Finish", 1)
                         }
                     }
                 }
-                .frame(height: 190)
                 Button(isPlaying ? "Show Start and Finish" : "Play", systemImage: isPlaying ? "pause.fill" : "play.fill") { plays = !isPlaying }
                     .buttonStyle(.soft)
             }
@@ -97,8 +96,8 @@ struct ExerciseDemo: View {
 
     private func still(_ name: String, _ moment: Double) -> some View {
         VStack(spacing: 8) {
-            ExerciseStill(drawing: drawing, moment: moment)
-            Text(name).font(.subheadline.weight(.semibold)).foregroundStyle(Palette.secondary).dynamicTypeSize(...DynamicTypeSize.accessibility1)
+            ExerciseStill(drawing: drawing, moment: moment).frame(height: 160)
+            Text(name).font(.subheadline.weight(.semibold)).foregroundStyle(Palette.secondary)
         }
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .ignore)

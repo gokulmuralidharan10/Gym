@@ -138,6 +138,8 @@ struct ExerciseDetail: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
+                    Text(exercise.name).font(.display(.title)).foregroundStyle(Palette.ink)
+                        .fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
                     if let drawing = exercise.drawing { ExerciseDemo(exercise: exercise, drawing: drawing) }
                     Label("Mainly \(exercise.primary.name.lowercased())" + (exercise.secondary.isEmpty ? "" : ", also \(exercise.secondary.map { $0.name.lowercased() }.formatted())"),
                           systemImage: exercise.primary.symbol)
@@ -159,7 +161,7 @@ struct ExerciseDetail: View {
                 .readableWidth()
             }
             .page()
-            .navigationTitle(exercise.name)
+            .navigationTitle("How to Do It").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         }
         .presentationDetents([.medium, .large])
