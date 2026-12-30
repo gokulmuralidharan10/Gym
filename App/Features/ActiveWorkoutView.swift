@@ -151,8 +151,8 @@ private struct ExercisePage: View {
                 Spacer()
                 Button("Next Exercise", systemImage: "chevron.right") { move(1) }.disabled(position == count)
             }
-            .labelStyle(.iconOnly).font(.body.bold())
-            .buttonStyle(IconButtonStyle())
+            .font(.body.bold())
+            .buttonStyle(CircleButtonStyle())
             AdaptiveStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(exercise.name).font(.system(.largeTitle, design: .rounded, weight: .black)).foregroundStyle(Palette.ink)
@@ -173,7 +173,7 @@ private struct ExercisePage: View {
                 } label: {
                     Label("Exercise Options", systemImage: "ellipsis").labelStyle(.iconOnly).font(.body.bold())
                 }
-                .buttonStyle(IconButtonStyle())
+                .buttonStyle(CircleButtonStyle())
             }
         }
         .padding(.top, 4)
@@ -226,18 +226,6 @@ private struct ExercisePage: View {
         }
         .padding(.horizontal, 20).padding(.bottom, 8)
         .readableWidth()
-    }
-}
-
-struct IconButtonStyle: ButtonStyle {
-    @Environment(\.isEnabled) private var isEnabled
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .foregroundStyle(isEnabled ? Palette.ink : Palette.secondary.opacity(0.5))
-            .frame(width: 48, height: 48)
-            .background(isEnabled ? Palette.raised : .clear, in: .circle)
-            .opacity(configuration.isPressed ? 0.6 : 1)
-            .contentShape(.circle)
     }
 }
 
@@ -347,12 +335,8 @@ struct NumberStepper: View {
                 AccessibilityNotification.Announcement("\(value.formatted(.number.precision(.fractionLength(0...2)))) \(spokenUnit)").post()
             }
         }
-        .labelStyle(.iconOnly)
         .font(.title.bold())
-        .foregroundStyle(Palette.ink)
-        .frame(width: 68, height: 68)
-        .background(Palette.raised, in: .circle)
-        .buttonStyle(.plain)
+        .buttonStyle(CircleButtonStyle(size: 68))
         .buttonRepeatBehavior(.enabled)
         .sensoryFeedback(.selection, trigger: value) { _, _ in AppModel.shared.data.settings.haptics }
     }

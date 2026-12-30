@@ -71,6 +71,37 @@ struct AdaptiveStack<Content: View>: View {
     }
 }
 
+/// Round icon buttons. The size lives inside the style so the whole circle can be tapped.
+struct CircleButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+    var size: CGFloat = 48
+    var fill: Color = Palette.raised
+    var label: Color = Palette.ink
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .labelStyle(.iconOnly)
+            // Icons stop growing before they outgrow the circle; a long press shows them large instead.
+            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+            .foregroundStyle(isEnabled ? label : Palette.secondary.opacity(0.5))
+            .frame(width: size, height: size)
+            .background(isEnabled ? fill : .clear, in: .circle)
+            .opacity(configuration.isPressed ? 0.6 : 1)
+            .contentShape(.circle)
+            .accessibilityShowsLargeContentViewer()
+    }
+}
+
+/// Drops the icon at accessibility sizes, so words get the full width.
+struct RoomyLabelStyle: LabelStyle {
+    @Environment(\.dynamicTypeSize) private var size
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 10) {
+            if !size.isAccessibilitySize { configuration.icon }
+            configuration.title
+        }
+    }
+}
+
 struct PrimaryButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -78,12 +109,14 @@ struct PrimaryButtonStyle: ButtonStyle {
     var label: Color = Palette.onAction
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
+            .labelStyle(RoomyLabelStyle())
             .font(.display(.title3, .bold))
             .multilineTextAlignment(.center)
+            .minimumScaleFactor(0.7)
             .foregroundStyle(isEnabled ? label : Palette.secondary)
             .padding(.vertical, 16).padding(.horizontal, 20)
             .frame(maxWidth: .infinity, minHeight: 58)
-            .background(isEnabled ? fill : Palette.raised, in: .capsule)
+            .background(isEnabled ? fill : Palette.raised, in: .rect(cornerRadius: 29, style: .continuous))
             .opacity(configuration.isPressed ? 0.75 : 1)
             .scaleEffect(configuration.isPressed && !reduceMotion ? 0.97 : 1)
             .contentShape(.capsule)
@@ -99,7 +132,7 @@ struct SoftButtonStyle: ButtonStyle {
             .foregroundStyle(label)
             .padding(.vertical, 12).padding(.horizontal, 18)
             .frame(minHeight: 48)
-            .background(fill, in: .capsule)
+            .background(fill, in: .rect(cornerRadius: 24, style: .continuous))
             .opacity(configuration.isPressed ? 0.7 : 1)
             .contentShape(.capsule)
     }

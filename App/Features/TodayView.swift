@@ -159,7 +159,7 @@ private struct QuickCard: View {
     var body: some View {
         Button(action: action) {
             VStack(alignment: .leading, spacing: 14) {
-                Image(systemName: symbol).font(.title2.bold()).foregroundStyle(Palette.accent).accessibilityHidden(true)
+                Image(systemName: symbol).font(.title2.bold()).foregroundStyle(Palette.accent).frame(minHeight: 30).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).font(.headline).foregroundStyle(Palette.ink)
                     Text(detail).font(.subheadline).foregroundStyle(Palette.secondary)

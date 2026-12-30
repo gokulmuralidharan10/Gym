@@ -16,8 +16,7 @@ struct OnboardingView: View {
             HStack {
                 if step > 0 {
                     Button("Back", systemImage: "chevron.left") { move(-1) }
-                        .labelStyle(.iconOnly).font(.title3.bold()).frame(width: 48, height: 48)
-                        .foregroundStyle(Palette.ink)
+                        .font(.title3.bold()).buttonStyle(CircleButtonStyle(fill: .clear))
                 }
                 ProgressView(value: Double(step), total: Double(titles.count - 1))
                     .tint(Palette.accent)

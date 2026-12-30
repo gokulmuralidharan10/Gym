@@ -14,7 +14,7 @@ struct SettingsView: View {
         NavigationStack {
             Form {
                 Group {
-                    Section("Training") {
+                    Section {
                         Picker("Goal", selection: $model.data.profile.goal) { ForEach(Goal.allCases) { Text($0.name).tag($0) } }
                         Picker("Experience", selection: $model.data.profile.experience) { ForEach(Experience.allCases) { Text($0.name).tag($0) } }
                         Stepper("Days a week: \(model.data.profile.daysPerWeek)", value: $model.data.profile.daysPerWeek, in: 1...6)
@@ -25,20 +25,20 @@ struct SettingsView: View {
                             Text("Kilograms").tag(WeightUnit.kg)
                             Text("Pounds").tag(WeightUnit.lb)
                         }
-                    }
+                    } header: { header("Training") }
                     Section {
                         Toggle("Spoken cues", isOn: $model.data.settings.voice)
                         Toggle("Sounds", isOn: $model.data.settings.sounds)
                         Toggle("Haptics", isOn: $model.data.settings.haptics)
                         Toggle("Start rest timer after each set", isOn: $model.data.settings.autoRest)
                         Toggle("Keep screen on during workouts", isOn: $model.data.settings.keepAwake)
-                    } header: { Text("Timers and cues") } footer: {
+                    } header: { header("Timers and cues") } footer: {
                         Text("Cues play over your music. With VoiceOver on, it reads them instead.").foregroundStyle(Palette.secondary)
                     }
                     Section {
                         Picker("Appearance", selection: $model.data.settings.appearance) { ForEach(Appearance.allCases) { Text($0.name).tag($0) } }
                         Button("Text Size, Contrast and Motion") { if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) } }
-                    } header: { Text("Display") } footer: {
+                    } header: { header("Display") } footer: {
                         Text("Gym follows your iPhone settings for Larger Text, Bold Text, Increase Contrast, Reduce Motion and Reduce Transparency. You can set them for this app only in Settings, Accessibility, Per-App Settings.")
                             .foregroundStyle(Palette.secondary)
                     }
@@ -72,6 +72,8 @@ struct SettingsView: View {
         .onAppear { if original == nil { original = model.data.profile } }
         .onDisappear { model.syncWatch() }
     }
+
+    private func header(_ text: String) -> some View { Text(text).foregroundStyle(Palette.secondary) }
 
     private var needsRebuild: Bool {
         guard let original, model.data.plan?.source == .adaptive else { return false }

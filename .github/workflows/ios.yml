@@ -45,3 +45,27 @@ jobs:
                   if m: shutil.copy(f"raw/{a['exportedFileName']}", f"shots/{m[1]}.png")
           PY
           scripts/print-shots.sh shots
+
+  watch:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: |
+          status=0
+          xcodebuild build -project Gym.xcodeproj -scheme GymWatch -destination 'platform=watchOS Simulator,name=Apple Watch Series 11 (46mm)' \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO -quiet > build.log 2>&1 || status=$?
+          grep -E "error:|warning:|FAILED" build.log | sort -u || true
+          exit $status
+      - name: Screenshots
+        run: |
+          device=$(xcrun simctl list devices available | grep "Apple Watch Series 11 (46mm)" | head -1 | grep -oE "[0-9A-F-]{36}")
+          xcrun simctl boot "$device"; xcrun simctl bootstatus "$device" > /dev/null
+          xcrun simctl install "$device" build/Build/Products/Debug-watchsimulator/GymWatch.app
+          mkdir shots
+          xcrun simctl launch "$device" com.gokulmuralidharan.gym.watch -demo; sleep 12
+          xcrun simctl io "$device" screenshot shots/w1-home.png
+          xcrun simctl launch --terminate-running-process "$device" com.gokulmuralidharan.gym.watch -demo -workout; sleep 8
+          xcrun simctl io "$device" screenshot shots/w2-workout.png
+          scripts/print-shots.sh shots 480

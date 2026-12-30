@@ -44,6 +44,7 @@ final class AppModel {
         data = store.load()
         #if DEBUG
         if isDemo { data = .demo }
+        if ProcessInfo.processInfo.arguments.contains("-light") { data.settings.appearance = .light }
         #endif
         TimerActions.handler = { [weak self] action in self?.handle(action) }
     }

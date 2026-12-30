@@ -82,7 +82,7 @@ private struct ChartCard<Header: View, Plot: View>: View {
                 }
                 Spacer(minLength: 8)
                 Button(showsTable ? "Show Chart" : "Show as List", systemImage: showsTable ? "chart.bar.fill" : "list.bullet") { showsTable.toggle() }
-                    .labelStyle(.iconOnly).buttonStyle(IconButtonStyle())
+                    .buttonStyle(CircleButtonStyle())
                     .accessibilityLabel(showsTable ? "Show \(title) as chart" : "Show \(title) as list")
             }
             header
@@ -153,6 +153,7 @@ private struct TrendCard: View {
                 }
                 .chartXSelection(value: $selected)
                 .chartYScale(domain: .automatic(includesZero: false))
+                .chartXScale(range: .plotDimension(padding: 14))
                 .quietAxes()
                 .frame(height: 180)
                 if points.count < 2 { Text("Log this exercise again to see a trend.").font(.subheadline).foregroundStyle(Palette.secondary) }
@@ -218,7 +219,7 @@ private struct MusclesCard: View {
                         .annotation(position: .trailing) { Text("\(item.sets)").font(.subheadline.bold()).foregroundStyle(Palette.ink) }
                 }
                 .chartXAxis(.hidden)
-                .chartYAxis { AxisMarks { AxisValueLabel().font(.subheadline).foregroundStyle(Palette.secondary) } }
+                .chartYAxis { AxisMarks(preset: .extended, position: .leading) { AxisValueLabel().font(.subheadline).foregroundStyle(Palette.secondary) } }
                 .frame(height: CGFloat(muscles.count) * 36)
             }
         }

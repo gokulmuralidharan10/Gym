@@ -202,6 +202,9 @@ struct PlanPreview: View {
                 VStack(alignment: .leading, spacing: 16) {
                     Text(plan.detail).font(.title3).foregroundStyle(Palette.secondary)
                     Label("\(plan.weeks) weeks, \(plan.days.count) \(plan.days.count == 1 ? "workout" : "workouts") a week", systemImage: "calendar").font(.headline).foregroundStyle(Palette.ink)
+                    if let old = model.data.plan, old.completed > 0, !old.isFinished {
+                        Label("Replaces \(old.name). Your workout history stays.", systemImage: "arrow.triangle.2.circlepath").foregroundStyle(Palette.secondary)
+                    }
                     if let note { Label(note, systemImage: "exclamationmark.triangle.fill").foregroundStyle(Palette.ready) }
                     ForEach(plan.days) { day in
                         VStack(alignment: .leading, spacing: 12) {
@@ -218,16 +221,11 @@ struct PlanPreview: View {
             .navigationTitle(plan.name)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel", role: .cancel) { dismiss() } } }
             .safeAreaBar(edge: .bottom) {
-                VStack(spacing: 8) {
-                    if let old = model.data.plan, old.completed > 0, !old.isFinished {
-                        Text("This replaces \(old.name). Your workout history stays.").font(.footnote).foregroundStyle(Palette.secondary)
-                    }
-                    Button("Follow This Plan") {
-                        model.follow(plan)
-                        dismiss()
-                    }
-                    .buttonStyle(.primary)
+                Button("Follow This Plan") {
+                    model.follow(plan)
+                    dismiss()
                 }
+                .buttonStyle(.primary)
                 .padding(.horizontal, 20).padding(.bottom, 8).readableWidth()
             }
         }

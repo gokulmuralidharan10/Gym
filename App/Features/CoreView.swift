@@ -273,13 +273,13 @@ struct CoreTimerView: View {
     private var controls: some View {
         HStack(spacing: 24) {
             Button("Back", systemImage: "backward.end.fill") { session.skipBack() }
-                .accessibilityLabel("Previous part").frame(width: 64, height: 64).background(Palette.raised, in: .circle)
+                .accessibilityLabel("Previous part").buttonStyle(CircleButtonStyle(size: 64))
             Button(session.isRunning ? "Pause" : "Resume", systemImage: session.isRunning ? "pause.fill" : "play.fill") { session.togglePause() }
-                .font(.largeTitle).foregroundStyle(Palette.onAction).frame(width: 92, height: 92).background(Palette.action, in: .circle)
+                .font(.largeTitle).buttonStyle(CircleButtonStyle(size: 92, fill: Palette.action, label: Palette.onAction))
             Button("Skip", systemImage: "forward.end.fill") { session.skipForward() }
-                .accessibilityLabel("Skip this part").frame(width: 64, height: 64).background(Palette.raised, in: .circle)
+                .accessibilityLabel("Skip this part").buttonStyle(CircleButtonStyle(size: 64))
         }
-        .labelStyle(.iconOnly).font(.title2).foregroundStyle(Palette.ink).buttonStyle(.plain)
+        .font(.title2)
         .accessibilityElement(children: .contain)
         .accessibilityAction(.magicTap) { session.togglePause() }
     }

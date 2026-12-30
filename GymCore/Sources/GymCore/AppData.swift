@@ -7,7 +7,8 @@ public enum Appearance: String, Codable, CaseIterable, Sendable, Identifiable {
 }
 
 public struct AppSettings: Codable, Hashable, Sendable {
-    public var appearance: Appearance = .system
+    /// Dark by default: easier on the eyes in a gym, and the look the app is designed around.
+    public var appearance: Appearance = .dark
     public var sounds = true
     public var voice = true
     public var haptics = true

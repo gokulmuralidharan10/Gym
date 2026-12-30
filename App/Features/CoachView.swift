@@ -53,8 +53,7 @@ struct CoachView: View {
                     .padding(.horizontal, 18).padding(.vertical, 13)
                     .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 24))
                 Button("Send", systemImage: "arrow.up") { send(text) }
-                    .labelStyle(.iconOnly).font(.title3.bold())
-                    .foregroundStyle(Palette.onAction).frame(width: 48, height: 48).background(Palette.action, in: .circle)
+                    .font(.title3.bold()).buttonStyle(CircleButtonStyle(fill: Palette.action, label: Palette.onAction))
                     .disabled(coach.isThinking || text.trimmingCharacters(in: .whitespaces).isEmpty)
             }
             .padding(.horizontal, 16).padding(.bottom, 8)
