@@ -433,6 +433,16 @@ final class GymUITests: XCTestCase {
         snap("52-core-how-to")
     }
 
+    func testLargeList() throws {
+        launch("-demo", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL")
+        XCTAssert(app.buttons["Start Workout"].waitForExistence(timeout: 20))
+        app.buttons["Start Workout"].tap()
+        app.buttons["Workout Options"].tap()
+        app.buttons["Add Exercise"].tap()
+        sleep(3)
+        snap("58-large-list")
+    }
+
     /// A rest timer carries on in the Dynamic Island after leaving the app.
     func testDynamicIsland() throws {
         launch("-demo")
