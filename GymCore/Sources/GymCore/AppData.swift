@@ -46,7 +46,7 @@ public struct AppData: Codable, Hashable, Sendable {
     public var customExercises: [Exercise] = []
     /// Added exercises that were deleted. They leave the lists but keep their name in past workouts.
     public var hiddenExercises: Set<String> = []
-    /// The person's own plans that are not being followed right now.
+    /// Plans to come back to: the person's own, and any other plan they started.
     public var savedPlans: [Plan] = []
     public var gym: Gym?
     /// Plan tips the person does not want to see again.
@@ -92,9 +92,15 @@ public struct AppData: Codable, Hashable, Sendable {
         return copy
     }
 
-    /// Switches plan. A plan the person made themselves is kept, so they can come back to it.
+    /// Whether switching away from a plan keeps it. A ready-made plan is worth keeping once it has been started,
+    /// while one the person made, or got from the coach, cannot be picked from a list again.
+    public static func keeps(_ plan: Plan) -> Bool {
+        plan.source == .custom || (!plan.isFinished && (plan.source == .coach || plan.completed > 0))
+    }
+
+    /// Switches plan. The old one keeps its place, so the person can carry on from the same week.
     public mutating func follow(_ new: Plan) {
-        if let old = plan, old.source == .custom, old.id != new.id {
+        if let old = plan, old.id != new.id, Self.keeps(old) {
             savedPlans.removeAll { $0.id == old.id }
             savedPlans.insert(old, at: 0)
         }
@@ -110,7 +116,13 @@ public struct AppData: Codable, Hashable, Sendable {
         guard !workout.exercises.isEmpty, !workouts.contains(where: { $0.id == workout.id }) else { return }
         workouts.append(workout)
         workouts.sort { $0.start > $1.start }
-        if let planID = workout.planID, plan?.id == planID, plan?.isFinished == false { plan?.completed += 1 }
+        guard let planID = workout.planID else { return }
+        if plan?.id == planID {
+            if plan?.isFinished == false { plan?.completed += 1 }
+        } else if let index = savedPlans.firstIndex(where: { $0.id == planID }), !savedPlans[index].isFinished {
+            // The person switched plan during the workout.
+            savedPlans[index].completed += 1
+        }
     }
 }
 

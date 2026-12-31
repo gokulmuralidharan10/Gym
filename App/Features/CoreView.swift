@@ -62,6 +62,7 @@ private struct RoutineDetail: View {
     let routineID: UUID
     @State private var editing: CoreRoutine?
     @State private var confirmsDelete = false
+    @State private var shown: Exercise?
 
     var body: some View {
         if let routine = model.data.allRoutines.first(where: { $0.id == routineID }) {
@@ -76,7 +77,8 @@ private struct RoutineDetail: View {
                     .padding(.bottom, 8)
                     ForEach(routine.steps) { step in
                         if let exercise = step.exercise {
-                            HStack(spacing: 14) {
+                            Button { shown = exercise } label: {
+                              HStack(spacing: 14) {
                                 ExerciseBadge(exercise: exercise)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(exercise.name).font(.headline).foregroundStyle(Palette.ink)
@@ -84,9 +86,15 @@ private struct RoutineDetail: View {
                                         .accessibilityLabel("\(step.work) seconds work, \(step.rest) seconds rest")
                                 }
                                 Spacer(minLength: 0)
+                                if exercise.hasGuide { Image(systemName: "info.circle").foregroundStyle(Palette.accent).accessibilityHidden(true) }
+                              }
+                              .multilineTextAlignment(.leading)
+                              .card(padding: 14)
                             }
-                            .card(padding: 14)
+                            .buttonStyle(.plain)
+                            .disabled(!exercise.hasGuide)
                             .accessibilityElement(children: .combine)
+                            .accessibilityHint(exercise.hasGuide ? "Shows how to do it" : "")
                         }
                     }
                 }
@@ -121,6 +129,7 @@ private struct RoutineDetail: View {
                     .padding(.horizontal, 20).padding(.bottom, 8).readableWidth()
             }
             .sheet(item: $editing) { RoutineEditor(routine: $0) }
+            .sheet(item: $shown) { ExerciseDetail(exercise: $0) }
         }
     }
 }
@@ -257,8 +266,22 @@ struct CoreTimerView: View {
                     Circle().trim(from: 0, to: 1 - position.fraction)
                         .stroke(color(segment.kind), style: StrokeStyle(lineWidth: 18, lineCap: .round))
                         .rotationEffect(.degrees(-90))
-                    Text(position.segment.seconds >= 60 ? Clock.text(position.display) : "\(position.display)")
-                        .bigNumber(110, limit: 130).foregroundStyle(Palette.ink).padding(36)
+                    GeometryReader { ring in
+                        let side = min(ring.size.width, ring.size.height)
+                        VStack(spacing: side * 0.02) {
+                            if let drawing = segment.exercise?.drawing {
+                                // Shows the move during work, and the one coming up during rest.
+                                Group {
+                                    if reduceMotion { ExerciseStill(drawing: drawing, moment: drawing.poster) } else { ExerciseLoop(drawing: drawing, isPaused: !session.isRunning) }
+                                }
+                                .frame(width: side * 0.56, height: side * 0.3)
+                            }
+                            Text(position.segment.seconds >= 60 ? Clock.text(position.display) : "\(position.display)")
+                                .bigNumber(110, limit: 130).foregroundStyle(Palette.ink)
+                                .frame(width: side * 0.66, height: side * (segment.exercise?.drawing == nil ? 0.6 : 0.36))
+                        }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    }
                 }
                 .frame(minWidth: 220, maxWidth: 320, minHeight: 220, maxHeight: 320)
                 .aspectRatio(1, contentMode: .fit)

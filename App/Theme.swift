@@ -169,11 +169,15 @@ extension MuscleGroup {
 
 struct ExerciseBadge: View {
     let exercise: Exercise
-    @ScaledMetric(relativeTo: .body) private var size: CGFloat = 46
+    @ScaledMetric(relativeTo: .body) private var size: CGFloat = 54
     var body: some View {
-        Image(systemName: exercise.primary.symbol)
-            .font(.system(size: min(size, 72) * 0.44, weight: .semibold))
-            .foregroundStyle(Palette.accent)
+        Group {
+            if let drawing = exercise.drawing {
+                ExerciseStill(drawing: drawing, moment: drawing.poster).padding(5)
+            } else {
+                Image(systemName: exercise.primary.symbol).font(.system(size: min(size, 72) * 0.44, weight: .semibold)).foregroundStyle(Palette.accent)
+            }
+        }
             .frame(width: min(size, 72), height: min(size, 72))
             .background(Palette.raised, in: .rect(cornerRadius: 14, style: .continuous))
             .accessibilityHidden(true)

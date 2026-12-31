@@ -164,6 +164,7 @@ private struct PlannedEditor: View {
     let save: (PlannedExercise, Bool) -> Void
     @State private var showsSwap = false
     @State private var showsAlternate = false
+    @State private var showsGuide = false
 
     var body: some View {
         let timed = item.exercise?.measure == .time
@@ -192,7 +193,10 @@ private struct PlannedEditor: View {
                     } header: { Text("Take turns").foregroundStyle(Palette.secondary) } footer: {
                         Text("Each workout uses the one you did longest ago. You can still pick another before your first set.").foregroundStyle(Palette.secondary)
                     }
-                    Section { Button("Swap Exercise", systemImage: "arrow.triangle.2.circlepath") { showsSwap = true }.foregroundStyle(Palette.accent) }
+                    Section {
+                        if item.exercise?.hasGuide == true { Button("How to Do It", systemImage: "info.circle") { showsGuide = true }.foregroundStyle(Palette.accent) }
+                        Button("Swap Exercise", systemImage: "arrow.triangle.2.circlepath") { showsSwap = true }.foregroundStyle(Palette.accent)
+                    }
                 }
                 .listRowBackground(Palette.surface)
             }
@@ -209,6 +213,7 @@ private struct PlannedEditor: View {
                     item.alternates = item.alternates?.filter { $0 != new.id }
                 }
             }
+            .sheet(isPresented: $showsGuide) { if let exercise = item.exercise { ExerciseDetail(exercise: exercise) } }
             .sheet(isPresented: $showsAlternate) {
                 ExercisePicker(similarTo: item.exercise) { new in
                     if !item.options.contains(new.id) { item.alternates = Array(item.options.dropFirst()) + [new.id] }

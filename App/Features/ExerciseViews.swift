@@ -14,6 +14,7 @@ struct ExercisePicker: View {
     @State private var onlyMine = true
     @State private var creates = false
     @State private var editing: Exercise?
+    @State private var shown: Exercise?
 
     init(replacing: Exercise? = nil, similarTo: Exercise? = nil, coreOnly: Bool = false, choose: @escaping (Exercise) -> Void) {
         self.replacing = replacing; self.similarTo = similarTo ?? replacing; self.coreOnly = coreOnly; self.choose = choose
@@ -24,8 +25,15 @@ struct ExercisePicker: View {
             List {
                 Section {
                     if results.isEmpty && mine.isEmpty { Text("Nothing matches. You can add it yourself.").foregroundStyle(Palette.secondary) }
-                    Button(typed.isEmpty ? "Create Your Own" : "Create \u{201C}\(typed)\u{201D}", systemImage: "plus") { creates = true }
-                        .font(.body.weight(.semibold)).foregroundStyle(Palette.accent)
+                    Button { creates = true } label: {
+                        HStack(spacing: 14) {
+                            Image(systemName: "plus").accessibilityHidden(true)
+                            Text(typed.isEmpty ? "Create Your Own" : "Create \u{201C}\(typed)\u{201D}")
+                                .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        .padding(.vertical, 4)
+                    }
+                    .font(.body.weight(.semibold)).foregroundStyle(Palette.accent)
                 }
                 .listRowBackground(Palette.surface)
                 if !mine.isEmpty {
@@ -80,6 +88,7 @@ struct ExercisePicker: View {
                 }
             }
             .sheet(item: $editing) { ExerciseEditor(existing: $0) { _ in } }
+            .sheet(item: $shown) { ExerciseDetail(exercise: $0) }
         }
     }
 
@@ -93,19 +102,38 @@ struct ExercisePicker: View {
     }
 
     private func row(_ exercise: Exercise) -> some View {
-        Button {
-            choose(exercise)
-            dismiss()
-        } label: {
+        HStack(spacing: 8) {
+            Button {
+                choose(exercise)
+                dismiss()
+            } label: { label(exercise) }
+                .buttonStyle(.plain)
+            if exercise.hasGuide {
+                Button("How to do \(exercise.name)", systemImage: "info.circle") { shown = exercise }
+                    .labelStyle(.iconOnly).font(.title3).foregroundStyle(Palette.accent)
+                    .frame(minWidth: 44, minHeight: 44).contentShape(.rect)
+                    .buttonStyle(.plain)
+            }
+        }
+    }
+
+    private func label(_ exercise: Exercise) -> some View {
             HStack(spacing: 14) {
                 ExerciseBadge(exercise: exercise)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(exercise.name).font(.headline).foregroundStyle(Palette.ink)
                     Text(exercise.isCustom ? "\(exercise.primary.name), added by you" : exercise.needs.isEmpty ? "No equipment" : exercise.needs.map(\.name).formatted()).font(.subheadline).foregroundStyle(Palette.secondary)
                 }
+                .multilineTextAlignment(.leading)
+                Spacer(minLength: 0)
             }
-        }
+            .contentShape(.rect)
     }
+}
+
+extension Exercise {
+    /// Whether How to Do It has anything to show. An exercise the person added may have neither a drawing nor a tip.
+    var hasGuide: Bool { drawing != nil || !cues.isEmpty }
 }
 
 struct ExerciseDetail: View {
@@ -117,6 +145,9 @@ struct ExerciseDetail: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
+                    Text(exercise.name).font(.display(.title)).foregroundStyle(Palette.ink)
+                        .fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
+                    if let drawing = exercise.drawing { ExerciseDemo(exercise: exercise, drawing: drawing) }
                     Label("Mainly \(exercise.primary.name.lowercased())" + (exercise.secondary.isEmpty ? "" : ", also \(exercise.secondary.map { $0.name.lowercased() }.formatted())"),
                           systemImage: exercise.primary.symbol)
                         .foregroundStyle(Palette.secondary)
@@ -137,7 +168,7 @@ struct ExerciseDetail: View {
                 .readableWidth()
             }
             .page()
-            .navigationTitle(exercise.name)
+            .navigationTitle("How to Do It").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         }
         .presentationDetents([.medium, .large])

@@ -64,7 +64,7 @@ struct SettingsView: View {
             .confirmationDialog("Rebuild your plan?", isPresented: $offersRebuild, titleVisibility: .visible) {
                 Button("Rebuild Plan") { model.follow(PlanBuilder.build(for: model.data.profile)); dismiss() }
                 Button("Keep Current Plan", role: .cancel) { dismiss() }
-            } message: { Text("Your training details changed. A new adaptive plan starts at week 1. Your history stays.") }
+            } message: { Text("Your training details changed. A new adaptive plan starts at week 1. Your current plan is saved if you have started it.") }
         }
         .interactiveDismissDisabled(needsRebuild)
         .onAppear { if original == nil { original = model.data.profile } }

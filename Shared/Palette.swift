@@ -17,6 +17,10 @@ nonisolated enum Palette {
     static let ready = dynamic(light: 0x8F4A00, dark: 0xFFB454, lightHigh: 0x663300, darkHigh: 0xFFD08F)
     static let danger = dynamic(light: 0xB3261E, dark: 0xFF8A80, lightHigh: 0x8C1009, darkHigh: 0xFFB3AC)
 
+    /// Machines and benches, and the arm and leg on the far side, in exercise drawings.
+    static let drawnGear = dynamic(light: 0xA3A899, dark: 0x5F656F, lightHigh: 0x6B6F64, darkHigh: 0x9AA0AB)
+    static let drawnFar = dynamic(light: 0x7B8073, dark: 0x8D929C, lightHigh: 0x555A4F, darkHigh: 0xB9BEC8)
+
     /// The main button: lime on dark, ink on light, so it always stands out from the page.
     static let action = dynamic(light: 0x12140F, dark: 0xC6FF3D, lightHigh: 0x000000, darkHigh: 0xDBFF85)
     static let onAction = dynamic(light: 0xD3FF66, dark: 0x12140F, lightHigh: 0xFFFFFF, darkHigh: 0x000000)

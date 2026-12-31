@@ -27,7 +27,7 @@ struct PlanView: View {
                     choice("Enter a plan code", "Paste a code to load a plan someone shared, or one of yours.", "ticket.fill") { editor = .code }
                     ForEach(model.data.savedPlans) { plan in
                         let remove = Button("Delete Plan", systemImage: "trash", role: .destructive) { model.data.savedPlans.removeAll { $0.id == plan.id } }
-                        choice(plan.name, "Your saved plan, \(plan.days.count) \(plan.days.count == 1 ? "day" : "days").", "bookmark.fill") { candidate = plan }
+                        choice(plan.name, plan.completed > 0 && !plan.isFinished ? "Saved at \(plan.weekText.lowercased()). Pick up where you left off." : "Saved plan, \(plan.days.count) \(plan.days.count == 1 ? "day" : "days").", "bookmark.fill") { candidate = plan }
                             .contextMenu { remove }.accessibilityActions { remove }
                     }
                     choice("Adaptive plan", "Built for your goal, days and equipment. Adjusts as you log.", "wand.and.stars") {
@@ -159,7 +159,7 @@ struct PlanPreview: View {
                     Text(plan.detail).font(.title3).foregroundStyle(Palette.secondary)
                     Label(plan.isOngoing ? "\(plan.days.count) \(plan.days.count == 1 ? "day" : "days"), repeating" : "\(plan.weeks) weeks, \(plan.days.count) \(plan.days.count == 1 ? "workout" : "workouts") a week", systemImage: "calendar").font(.headline).foregroundStyle(Palette.ink)
                     if let old = model.data.plan, old.id != plan.id, old.completed > 0, !old.isFinished {
-                        Label(old.source == .custom ? "\(old.name) is saved so you can come back to it." : "Replaces \(old.name). Your workout history stays.", systemImage: "arrow.triangle.2.circlepath").foregroundStyle(Palette.secondary)
+                        Label(AppData.keeps(old) ? "\(old.name) is saved so you can come back to it." : "Replaces \(old.name). Your workout history stays.", systemImage: "arrow.triangle.2.circlepath").foregroundStyle(Palette.secondary)
                     }
                     if let note { Label(note, systemImage: "exclamationmark.triangle.fill").foregroundStyle(Palette.ready) }
                     ForEach(plan.days) { day in

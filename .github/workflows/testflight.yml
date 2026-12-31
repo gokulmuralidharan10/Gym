@@ -16,6 +16,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 0  # Earlier descriptions tell the listing step which text is ours to update.
       - name: Check the secrets are there
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
