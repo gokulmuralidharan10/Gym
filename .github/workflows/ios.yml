@@ -47,6 +47,9 @@ jobs:
           exit $status
       - name: UI tests and accessibility audit
         run: |
+          # Let the simulator finish starting, or the first test can time out opening the app.
+          device=$(xcrun simctl list devices available | grep "iPhone 17 Pro (" | tail -1 | grep -oE "[0-9A-F-]{36}") || true
+          if [ -n "$device" ]; then xcrun simctl boot "$device" || true; xcrun simctl bootstatus "$device" > /dev/null; fi
           set -o pipefail
           xcodebuild test-without-building -project Gym.xcodeproj -scheme Gym -destination 'platform=iOS Simulator,name=iPhone 17 Pro' \
             -derivedDataPath build ${{ matrix.tests }} -resultBundlePath result.xcresult 2>&1 | grep -E "AUDIT|error:|Test Case|Executed|TEST"

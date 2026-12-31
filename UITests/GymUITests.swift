@@ -411,9 +411,13 @@ final class GymUITests: XCTestCase {
         app.buttons["Workout Options"].tap()
         app.buttons["Add Exercise"].tap()
         XCTAssert(app.buttons["Create Your Own"].waitForExistence(timeout: 5))
-        app.swipeUp()
+        // Before scrolling: moving rows, and rows behind the search field, can't be measured fairly.
+        sleep(1)
         snap("50-list")
         try audit("list")
+        app.swipeUp()
+        sleep(2)
+        snap("57-list-scrolled")
         let info = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'How to do '")).allElementsBoundByIndex.first { $0.isHittable && $0.frame.minY > 200 }
         try XCTUnwrap(info).tap()
         XCTAssert(app.buttons["Show Start and Finish"].waitForExistence(timeout: 5), "The info button shows the drawing instead of picking the exercise")
