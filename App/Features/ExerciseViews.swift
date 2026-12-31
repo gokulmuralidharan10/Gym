@@ -25,12 +25,6 @@ struct ExercisePicker: View {
             List {
                 Section {
                     if results.isEmpty && mine.isEmpty { Text("Nothing matches. You can add it yourself.").foregroundStyle(Palette.secondary) }
-#if VARIANT_A
-                    Button { creates = true } label: {
-                        Label { Text(typed.isEmpty ? "Create Your Own" : "Create \u{201C}\(typed)\u{201D}").fixedSize(horizontal: false, vertical: true) } icon: { Image(systemName: "plus") }
-                    }
-                    .font(.body.weight(.semibold)).foregroundStyle(Palette.accent)
-#elseif VARIANT_B
                     Button { creates = true } label: {
                         HStack(spacing: 14) {
                             Image(systemName: "plus").accessibilityHidden(true)
@@ -40,10 +34,6 @@ struct ExercisePicker: View {
                         .padding(.vertical, 4)
                     }
                     .font(.body.weight(.semibold)).foregroundStyle(Palette.accent)
-#else
-                    Button(typed.isEmpty ? "Create Your Own" : "Create \u{201C}\(typed)\u{201D}", systemImage: "plus") { creates = true }
-                        .font(.body.weight(.semibold)).foregroundStyle(Palette.accent)
-#endif
                 }
                 .listRowBackground(Palette.surface)
                 if !mine.isEmpty {

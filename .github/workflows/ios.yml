@@ -1,36 +1,130 @@
 name: iOS
 on:
   push:
-    branches: ["claude/**"]
+    branches: [main, "claude/**"]
+  pull_request:
+  workflow_dispatch:
 concurrency:
   group: ios-${{ github.ref }}
   cancel-in-progress: true
 permissions:
   contents: read
 jobs:
-  look:
+  engine:
+    runs-on: ubuntu-latest
+    container: swift:6.2
+    steps:
+      - uses: actions/checkout@v4
+      - run: swift test --package-path GymCore
+
+  app:
     runs-on: macos-26
-    timeout-minutes: 30
+    timeout-minutes: 45
+    # Two halves at once. The second runs everything the first does not, so a new test is never missed.
     strategy:
       fail-fast: false
       matrix:
-        variant: [A, B, C]
+        include:
+          - part: plans
+            tests: >-
+              -only-testing:GymUITests/GymUITests/testPlanTipsAndSupersets -only-testing:GymUITests/GymUITests/testTakingTurns
+              -only-testing:GymUITests/GymUITests/testCreatingAPlanWithMyOwnExercise -only-testing:GymUITests/GymUITests/testMyGym
+              -only-testing:GymUITests/GymUITests/testChangingAppearance -only-testing:GymUITests/GymUITests/testHowToDoIt
+          - part: rest
+            tests: >-
+              -skip-testing:GymUITests/StoreScreenshots
+              -skip-testing:GymUITests/GymUITests/testPlanTipsAndSupersets -skip-testing:GymUITests/GymUITests/testTakingTurns
+              -skip-testing:GymUITests/GymUITests/testCreatingAPlanWithMyOwnExercise -skip-testing:GymUITests/GymUITests/testMyGym
+              -skip-testing:GymUITests/GymUITests/testChangingAppearance -skip-testing:GymUITests/GymUITests/testHowToDoIt
     steps:
       - uses: actions/checkout@v4
-      - run: |
+      - name: Build
+        run: |
+          status=0
           xcodebuild build-for-testing -project Gym.xcodeproj -scheme Gym -destination 'platform=iOS Simulator,name=iPhone 17 Pro' \
-            -derivedDataPath build CODE_SIGNING_ALLOWED=NO SWIFT_ACTIVE_COMPILATION_CONDITIONS='DEBUG VARIANT_${{ matrix.variant }}' -quiet > build.log 2>&1 || { grep error: build.log; exit 1; }
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO -quiet > build.log 2>&1 || status=$?
+          grep -E "error:|warning:|FAILED" build.log | sort -u || true
+          exit $status
+      - name: UI tests and accessibility audit
+        run: |
+          # Let the simulator finish starting, or the first test can time out opening the app.
           device=$(xcrun simctl list devices available | grep "iPhone 17 Pro (" | tail -1 | grep -oE "[0-9A-F-]{36}") || true
           if [ -n "$device" ]; then xcrun simctl boot "$device" || true; xcrun simctl bootstatus "$device" > /dev/null; fi
-          xcodebuild test-without-building -project Gym.xcodeproj -scheme Gym -destination 'platform=iOS Simulator,name=iPhone 17 Pro' -derivedDataPath build -test-iterations 2 \
-            -only-testing:GymUITests/GymUITests/testHowToDoIt -only-testing:GymUITests/GymUITests/testLargeList -resultBundlePath result.xcresult 2>&1 | grep -E "AUDIT|error:|Test Case|TEST"
+          set -o pipefail
+          xcodebuild test-without-building -project Gym.xcodeproj -scheme Gym -destination 'platform=iOS Simulator,name=iPhone 17 Pro' \
+            -derivedDataPath build ${{ matrix.tests }} -resultBundlePath result.xcresult 2>&1 | grep -E "AUDIT|error:|Test Case|Executed|TEST"
+      - name: Screenshots
+        if: always()
+        run: |
           xcrun xcresulttool export attachments --path result.xcresult --output-path raw
           mkdir -p shots
           python3 - <<'PY'
           import json, re, shutil
           for test in json.load(open("raw/manifest.json")):
               for a in test["attachments"]:
-                  m = re.match(r"((?:50|58)-[a-z-]+)", a.get("suggestedHumanReadableName", ""))
+                  m = re.match(r"(\d\d-[a-z-]+)", a.get("suggestedHumanReadableName", ""))
                   if m: shutil.copy(f"raw/{a['exportedFileName']}", f"shots/{m[1]}.png")
           PY
           scripts/print-shots.sh shots
+
+  store:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Archive the App Store build
+        run: |
+          scripts/archive.sh ABCDE12345 1
+          app=Gym.xcarchive/Products/Applications/Gym.app
+          find "$app" -maxdepth 3 | sed 's/^/ARCHIVE /'
+          test -f "$app/PrivacyInfo.xcprivacy" && test ! -e "$app/Watch" && test -d "$app/PlugIns/GymWidgets.appex"
+          codesign -d --entitlements - --xml "$app" 2>/dev/null | grep -q com.apple.developer.healthkit
+          plutil -p "$app/Info.plist" | sed 's/^/PLIST /'
+          if strings "$app/Gym" | grep -qx -- "-demo"; then echo "error: demo data is in the App Store build"; exit 1; fi
+      - name: App Store screenshots
+        if: always()
+        run: |
+          device=$(xcrun simctl list devices available | grep "iPhone 17 Pro Max" | tail -1 | grep -oE "[0-9A-F-]{36}")
+          xcrun simctl boot "$device"; xcrun simctl bootstatus "$device" > /dev/null
+          xcrun simctl status_bar "$device" override --time 9:41 --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4
+          status=0
+          xcodebuild test -project Gym.xcodeproj -scheme Gym -destination "id=$device" -derivedDataPath build \
+            -only-testing:GymUITests/StoreScreenshots -resultBundlePath result.xcresult > test.log 2>&1 || status=$?
+          grep -E "error:|Test Case|TEST" test.log || true
+          xcrun xcresulttool export attachments --path result.xcresult --output-path raw
+          mkdir -p shots
+          python3 - <<'PY'
+          import json, re, shutil
+          for test in json.load(open("raw/manifest.json")):
+              for a in test["attachments"]:
+                  m = re.match(r"(\d\d-[a-z-]+)", a.get("suggestedHumanReadableName", ""))
+                  if m: shutil.copy(f"raw/{a['exportedFileName']}", f"shots/{m[1]}.png")
+          PY
+          scripts/print-shots.sh shots 2868 88
+          exit $status
+
+  # Saved for version 2, so only checked when started by hand.
+  watch:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: |
+          status=0
+          xcodebuild build -project Gym.xcodeproj -scheme GymWatch -destination 'generic/platform=watchOS Simulator' \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO -quiet > build.log 2>&1 || status=$?
+          grep -E "error:|warning:|FAILED" build.log | sort -u || true
+          exit $status
+      - name: Screenshots
+        run: |
+          device=$(xcrun simctl list devices available | grep "Apple Watch Series 11 (46mm)" | head -1 | grep -oE "[0-9A-F-]{36}")
+          xcrun simctl boot "$device"; xcrun simctl bootstatus "$device" > /dev/null
+          xcrun simctl install "$device" build/Build/Products/Debug-watchsimulator/GymWatch.app
+          mkdir shots
+          xcrun simctl launch "$device" com.gokulmuralidharan.gym.watch -demo; sleep 12
+          xcrun simctl io "$device" screenshot shots/w1-home.png
+          xcrun simctl launch --terminate-running-process "$device" com.gokulmuralidharan.gym.watch -demo -workout; sleep 8
+          xcrun simctl io "$device" screenshot shots/w2-workout.png
+          scripts/print-shots.sh shots 480
