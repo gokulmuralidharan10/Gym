@@ -93,8 +93,11 @@ public enum CoachPrompt {
 
 extension LoggedSet {
     /// "80 kg × 8", "12 reps" or "45 s"
+    /// The ab timer logs seconds for every move, including ones normally counted in reps.
+    private func shown(_ measure: Measure) -> Measure { reps == 0 && seconds > 0 ? .time : measure }
+
     public func text(measure: Measure, unit: WeightUnit) -> String {
-        switch measure {
+        switch shown(measure) {
         case .weightReps: "\(unit.format(kilograms: weight)) \(unit.symbol) × \(reps)"
         case .reps: "\(reps) \(reps == 1 ? "rep" : "reps")"
         case .time: "\(seconds) s"
@@ -102,7 +105,7 @@ extension LoggedSet {
     }
 
     public func spoken(measure: Measure, unit: WeightUnit) -> String {
-        switch measure {
+        switch shown(measure) {
         case .weightReps: "\(unit.format(kilograms: weight)) \(unit.spoken), \(reps) \(reps == 1 ? "rep" : "reps")"
         case .reps: "\(reps) \(reps == 1 ? "rep" : "reps")"
         case .time: "\(seconds) seconds"
