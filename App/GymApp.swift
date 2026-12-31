@@ -12,26 +12,12 @@ struct GymApp: App {
             RootView()
                 .environment(model)
                 .tint(Palette.accent)
-#if VARIANT_B
-                .onChange(of: model.data.settings.appearance, initial: true) { _, new in SystemLook.force(new, root: false) }
-#elseif VARIANT_C
-                .preferredColorScheme(model.data.settings.appearance.plain)
-                .onChange(of: model.data.settings.appearance) { _, new in
-                    Task { SystemLook.force(new, root: true); try? await Task.sleep(for: .milliseconds(300)); SystemLook.force(new, root: true) }
-                }
-#else
                 .preferredColorScheme(scheme)
                 .onChange(of: scheme) { _, new in
                     // After SwiftUI's own update, so this has the last word.
                     if let new { Task { SystemLook.applyToOpenScreens(new) } }
                 }
-#endif
-                .task {
-                    system.follow(); model.launch()
-#if VARIANT_B
-                    SystemLook.force(model.data.settings.appearance, root: false)
-#endif
-                }
+                .task { system.follow(); model.launch() }
         }
         .onChange(of: phase) { _, phase in
             if phase == .active { system.follow() } else { model.save() }
@@ -59,20 +45,9 @@ struct GymApp: App {
     }
 
     private func read(_ scene: UIWindowScene) {
-        let now: ColorScheme = UIScreen.main.traitCollection.userInterfaceStyle == .dark ? .dark : .light
+        // The scene reports the app's own choice, while its screen still reports iPhone's.
+        let now: ColorScheme = scene.screen.traitCollection.userInterfaceStyle == .dark ? .dark : .light
         if now != scheme { scheme = now }
-    }
-
-    static func force(_ appearance: Appearance, root: Bool) {
-        let style: UIUserInterfaceStyle = switch appearance { case .system: .unspecified; case .light: .light; case .dark: .dark }
-        for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
-            for window in scene.windows {
-                window.overrideUserInterfaceStyle = style
-                guard root else { continue }
-                var open = window.rootViewController
-                while let screen = open { screen.overrideUserInterfaceStyle = style; open = screen.presentedViewController }
-            }
-        }
     }
 
     /// `preferredColorScheme` leaves a sheet that is already open as it was, so change the window and everything open on it too.
@@ -156,8 +131,4 @@ struct ActiveWorkoutBar: View {
             .accessibilityHint("Returns to your workout")
         }
     }
-}
-
-extension Appearance {
-    var plain: ColorScheme? { switch self { case .system: nil; case .light: .light; case .dark: .dark } }
 }
