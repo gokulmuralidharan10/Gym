@@ -29,8 +29,10 @@ final class StoreScreenshots: XCTestCase {
         app.buttons["Skip rest"].tap()
         app.buttons["Finish"].tap()
         app.buttons["Finish Workout"].firstMatch.tap()
+        // Wait for the summary to finish sliding up, or the tap misses.
+        XCTAssert(app.staticTexts["Workout done"].waitForExistence(timeout: 10))
+        sleep(2)
         app.buttons["Done"].tap()
-        // The summary is still closing, and a tap made too early misses the tab.
         XCTAssert(app.buttons["Done"].waitForNonExistence(timeout: 10))
         sleep(1)
         app.tabBars.buttons["Core"].tap()
