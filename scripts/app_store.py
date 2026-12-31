@@ -6,8 +6,8 @@
   app_store.py listing    Fill in empty listing fields and upload screenshots
 
 Needs ASC_KEY_ID, ASC_ISSUER_ID and ASC_KEY in the environment. Never submits for review, and never
-replaces text or screenshots that are already there. The one exception is the description, which is updated
-when the live one is word for word an earlier version from docs/app-store.md.
+replaces text or screenshots that are already there, unless they are an exact earlier version of the description
+in docs/app-store.md or of a screenshot in docs/app-store.
 """
 import hashlib
 import json
@@ -148,6 +148,13 @@ def listing():
     print("Listing ready. Nothing was submitted for review.")
 
 
+def earlier_screenshots(name):
+    """Checksums of every version of one of our own screenshots."""
+    git, path = ["git", "-C", str(DOCS.parent)], f"docs/app-store/{name}"
+    commits = subprocess.run([*git, "log", "--format=%H", "--", path], capture_output=True, text=True, check=True).stdout.split()
+    return {hashlib.md5(subprocess.run([*git, "show", f"{c}:{path}"], capture_output=True, check=True).stdout).hexdigest() for c in commits}
+
+
 def screenshots(words):
     # Apple files 6.9 inch screenshots under its 6.7 inch name.
     size = "APP_IPHONE_67"
@@ -155,10 +162,16 @@ def screenshots(words):
             if s["attributes"]["screenshotDisplayType"] == size]
     group = sets[0] if sets else call("POST", "/v1/appScreenshotSets", item(
         "appScreenshotSets", {"screenshotDisplayType": size}, {"appStoreVersionLocalization": ("appStoreVersionLocalizations", words)}))["data"]
-    present = {s["attributes"]["fileName"] for s in call("GET", f"/v1/appScreenshotSets/{group['id']}/appScreenshots")["data"]}
+    present = {s["attributes"]["fileName"]: s for s in call("GET", f"/v1/appScreenshotSets/{group['id']}/appScreenshots")["data"]}
     for path in sorted((DOCS / "app-store").glob("*.jpg")):
-        if path.name in present: continue
         data = path.read_bytes()
+        if old := present.get(path.name):
+            live = old["attributes"].get("sourceFileChecksum")
+            if live == hashlib.md5(data).hexdigest(): continue
+            if live not in earlier_screenshots(path.name):
+                print(f"::warning::{path.name} in App Store Connect is not one of ours, so it was left alone.")
+                continue
+            call("DELETE", f"/v1/appScreenshots/{old['id']}")
         shot = call("POST", "/v1/appScreenshots", item("appScreenshots", {"fileName": path.name, "fileSize": len(data)},
                                                        {"appScreenshotSet": ("appScreenshotSets", group["id"])}))["data"]
         for part in shot["attributes"]["uploadOperations"]:

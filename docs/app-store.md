@@ -83,7 +83,7 @@ Test these before you submit, because they cannot be checked in a simulator:
 
 **Screenshots:** upload the files in `docs/app-store` to the 6.9 inch iPhone slot. They show sample data.
 
-The upload fills in empty fields. It also updates the description when the one in App Store Connect came from an earlier version of this page. A description you wrote yourself is never replaced.
+The upload fills in empty fields. It also updates the description and screenshots when the ones in App Store Connect came from earlier versions of these files. Anything you wrote or added yourself is never replaced.
 
 ## 5. Answer the questions
 
