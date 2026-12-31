@@ -30,7 +30,11 @@ final class StoreScreenshots: XCTestCase {
         app.buttons["Finish"].tap()
         app.buttons["Finish Workout"].firstMatch.tap()
         app.buttons["Done"].tap()
+        // The summary is still closing, and a tap made too early misses the tab.
+        XCTAssert(app.buttons["Done"].waitForNonExistence(timeout: 10))
+        sleep(1)
         app.tabBars.buttons["Core"].tap()
+        XCTAssert(app.navigationBars["Core"].waitForExistence(timeout: 10))
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Ab Burner'")).firstMatch.tap()
         app.buttons["Start Ab Burner"].tap()
         XCTAssert(app.buttons["Skip this part"].waitForExistence(timeout: 10))

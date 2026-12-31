@@ -154,7 +154,7 @@ final class AppModel {
 
     /// "35 kg × 10, 35 kg × 9": the sets from the last time this was done.
     func lastTime(_ exercise: Exercise) -> [LoggedSet] {
-        data.workouts.lazy.map { $0.exercises.filter { $0.exerciseID == exercise.id }.flatMap(\.sets).filter(\.counts) }.first { !$0.isEmpty } ?? []
+        data.workouts.lazy.filter { $0.kind == .strength }.map { $0.exercises.filter { $0.exerciseID == exercise.id }.flatMap(\.sets).filter(\.counts) }.first { !$0.isEmpty } ?? []
     }
 
     func editEntry(_ id: UUID, _ change: (inout LoggedExercise) -> Void) {

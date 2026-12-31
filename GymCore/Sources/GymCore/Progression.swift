@@ -34,9 +34,9 @@ public enum Progression {
 
     struct Performance { let date: Date; let sets: [LoggedSet] }
 
-    /// Newest first, working sets only.
+    /// Newest first, working sets only. The ab timer sets its own length, so its sessions say nothing about the next target.
     static func performances(of id: String, in history: [Workout]) -> [Performance] {
-        history.sorted { $0.start > $1.start }.compactMap { workout in
+        history.filter { $0.kind == .strength }.sorted { $0.start > $1.start }.compactMap { workout in
             let sets = workout.exercises.filter { $0.exerciseID == id }.flatMap(\.sets).filter(\.counts)
             return sets.isEmpty ? nil : Performance(date: workout.start, sets: sets)
         }

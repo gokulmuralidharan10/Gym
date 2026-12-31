@@ -172,6 +172,18 @@ private func samplePlan() -> Plan {
         #expect(timer.workout(startedAt: now, now: now + 40)?.doneSets == 1)
         #expect(timer.workout(startedAt: now, now: now + 200)?.doneSets == 4)
     }
+    /// The timer logs seconds, even for moves that are normally counted.
+    @Test func timedMovesShowSecondsAndLeaveTargetsAlone() throws {
+        var timer = IntervalTimer(routine: routine, prepare: 5)
+        timer.resume(at: now)
+        let core = try #require(timer.workout(startedAt: now, now: now + 200))
+        let set = try #require(core.exercises.first { $0.exerciseID == "crunch" }?.sets.first)
+        #expect(set.text(measure: .reps, unit: .kg) == "20 s" && set.spoken(measure: .reps, unit: .kg) == "20 seconds")
+        #expect(LoggedSet().text(measure: .reps, unit: .kg) == "0 reps")
+        let target = PlannedExercise(exerciseID: "crunch", sets: 3, low: 10, high: 20, rest: 60)
+        let next = Progression.suggest(target, history: [done("crunch", 0, [15, 15, 15], on: days(-2)), core], profile: Profile(), adapts: true, recoveryWeek: false, now: now + 300)
+        #expect(next?.reps == 16)
+    }
     @Test func emptyRoutineIsHarmless() {
         let timer = IntervalTimer(routine: CoreRoutine(name: "", steps: [], rounds: 0, roundRest: 0))
         #expect(timer.position(at: now) == nil && timer.isFinished(at: now))
