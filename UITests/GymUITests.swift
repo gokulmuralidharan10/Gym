@@ -402,6 +402,10 @@ final class GymUITests: XCTestCase {
         app.buttons["Show Start and Finish"].tap()
         XCTAssert(app.buttons["Play"].waitForExistence(timeout: 5))
         snap("49-start-finish")
+        // At half height iOS draws the sheet slightly smaller, which the audit mistakes for clipped text.
+        app.swipeUp()
+        sleep(1)
+        snap("56-how-to-full")
         try audit("how to")
         app.buttons["Done"].firstMatch.tap()
         app.buttons["Workout Options"].tap()

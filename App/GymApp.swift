@@ -4,6 +4,7 @@ import GymCore
 @main
 struct GymApp: App {
     @State private var model = AppModel.shared
+    @State private var system = SystemLook()
     @Environment(\.scenePhase) private var phase
 
     var body: some Scene {
@@ -11,27 +12,46 @@ struct GymApp: App {
             RootView()
                 .environment(model)
                 .tint(Palette.accent)
-                .preferredColorScheme(model.data.settings.appearance.scheme)
-                .onChange(of: model.data.settings.appearance) { _, new in
+                .preferredColorScheme(scheme)
+                .onChange(of: scheme) { _, new in
                     // After SwiftUI's own update, so this has the last word.
-                    Task { new.applyToOpenScreens() }
+                    if let new { Task { SystemLook.applyToOpenScreens(new) } }
                 }
-                .task { model.launch() }
+                .task { system.follow(); model.launch() }
         }
         .onChange(of: phase) { _, phase in
-            if phase != .active { model.save() }
+            if phase == .active { system.follow() } else { model.save() }
         }
+    }
+
+    /// Always a definite light or dark once the app is up. Going back to nil leaves the last choice in place.
+    private var scheme: ColorScheme? {
+        switch model.data.settings.appearance { case .system: system.scheme; case .light: .light; case .dark: .dark }
     }
 }
 
-extension Appearance {
-    var scheme: ColorScheme? {
-        switch self { case .system: nil; case .light: .light; case .dark: .dark }
+/// Whether iPhone itself is in light or dark mode, whatever the app is set to.
+@Observable final class SystemLook {
+    private(set) var scheme: ColorScheme?
+    @ObservationIgnored private weak var scene: UIWindowScene?
+
+    func follow() {
+        guard let current = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first else { return }
+        if current !== scene {
+            scene = current
+            current.registerForTraitChanges([UITraitUserInterfaceStyle.self]) { [weak self] (scene: UIWindowScene, _: UITraitCollection) in self?.read(scene) }
+        }
+        read(current)
+    }
+
+    private func read(_ scene: UIWindowScene) {
+        let now: ColorScheme = scene.traitCollection.userInterfaceStyle == .dark ? .dark : .light
+        if now != scheme { scheme = now }
     }
 
     /// `preferredColorScheme` leaves a sheet that is already open as it was, so change the window and everything open on it too.
-    @MainActor func applyToOpenScreens() {
-        let style: UIUserInterfaceStyle = switch self { case .system: .unspecified; case .light: .light; case .dark: .dark }
+    static func applyToOpenScreens(_ scheme: ColorScheme) {
+        let style: UIUserInterfaceStyle = scheme == .dark ? .dark : .light
         for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
             for window in scene.windows {
                 window.overrideUserInterfaceStyle = style
